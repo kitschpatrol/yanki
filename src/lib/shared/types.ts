@@ -10,17 +10,17 @@ export type ManageFilenames = 'off' | 'prompt' | 'response'
 type SyncMediaAssets = 'all' | 'local' | 'off' | 'remote'
 
 export type FileAdapter = {
-	readFile(filePath: string): Promise<string>
+	readFile: (filePath: string) => Promise<string>
 	// Simpler than making the user implement overloads
-	readFileBuffer(filePath: string): Promise<Uint8Array>
-	rename(oldPath: string, newPath: string): Promise<void>
-	stat(filePath: string): Promise<{
+	readFileBuffer: (filePath: string) => Promise<Uint8Array>
+	rename: (oldPath: string, newPath: string) => Promise<void>
+	stat: (filePath: string) => Promise<{
 		// Require only the fields we can also get in Obsidian
 		ctimeMs: number // Time of creation, represented as a unix timestamp, in milliseconds.
 		mtimeMs: number // Time of last modification, represented as a unix timestamp, in milliseconds.
 		size: number // Size on disk, as bytes.
 	}>
-	writeFile(filePath: string, data: string): Promise<void> // Not used, yet
+	writeFile: (filePath: string, data: string) => Promise<void> // Not used, yet
 }
 
 // Options used in more than one place... diamond problem prevents a pure hierarchy
