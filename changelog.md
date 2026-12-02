@@ -9,6 +9,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Entries are drafted with LLM assistance via [Chagent](https://github.com/kitschpatrol/chagent).
 
+## [3.3.1] - 2026-12-02
+
+### Changed
+
+- **Breaking:** Declare `FileAdapter` members as function-valued properties. With `strictFunctionTypes` enabled, custom adapters whose path or data parameters accept only a narrower type than `string` no longer type-check.
+
+### Documentation
+
+- Update the README’s contribution guidance to describe the project’s use of `ksc`, `mdat`, and `chagent` and apply the same guidance to all unsolicited pull requests.
+
+### Maintenance
+
+- Update `@sindresorhus/fnv1a` to `^4.0.0`, `hast-util-to-text` to `^4.0.5`, and `yanki-connect` to `^5.3.3`.
+- Update pnpm to `12.25.1`, `@kitschpatrol/shared-config` to `^8.15.0`, and Vitest and its companion packages to `^5.1.2`. Remove redundant local lint overrides and expired pnpm minimum release age exemptions.
+- Update `kitschpatrol/github-action-skill-to-pr` to `v1.3.1` in the dependency update workflow.
+- Add a regression test that checks Anki renders the question and answer sides in reverse order on the second card and shows extra content only on both cards’ answers.
+- Add benchmarks for Markdown parsing, local note loading and renaming, and Anki note and media sync. Cover link resolution in large vaults, deck creation and removal, and syncs of large unchanged collections. Record and compare local baselines with `pnpm bench:baseline` and `pnpm bench`.
+- Add a GitHub Actions workflow that compares benchmarks against a base ref on the same runner and reports the results in the job summary. Run it manually or by adding the `benchmark` label to a pull request.
+
 ## [3.3.0] - 2026-11-18
 
 ### Added
@@ -1303,3 +1322,4 @@ Entries are drafted with LLM assistance via [Chagent](https://github.com/kitschp
 [3.2.3]: https://github.com/kitschpatrol/yanki/compare/v3.2.2...v3.2.3
 [3.2.4]: https://github.com/kitschpatrol/yanki/compare/v3.2.3...v3.2.4
 [3.3.0]: https://github.com/kitschpatrol/yanki/compare/v3.2.4...v3.3.0
+[3.3.1]: https://github.com/kitschpatrol/yanki/compare/v3.3.0...v3.3.1
