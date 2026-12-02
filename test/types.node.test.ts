@@ -10,13 +10,12 @@ const testFilePath = fileURLToPath(import.meta.url)
 
 it('returns a valid file adapter in node', async () => {
 	const adapter = await getDefaultFileAdapter()
-	/* eslint-disable ts/unbound-method */
+
 	expect(adapter.readFile).toBeTypeOf('function')
 	expect(adapter.readFileBuffer).toBeTypeOf('function')
 	expect(adapter.rename).toBeTypeOf('function')
 	expect(adapter.stat).toBeTypeOf('function')
 	expect(adapter.writeFile).toBeTypeOf('function')
-	/* eslint-enable ts/unbound-method */
 })
 
 it('file adapter can read a file', async () => {

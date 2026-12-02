@@ -241,11 +241,7 @@ await yargsInstance
 				return ankiNotRunningErrorHandler(error)
 			}
 
-			if (json) {
-				process.stdout.write(JSON.stringify(result, undefined, 2))
-			} else {
-				process.stdout.write(formatListResult(result))
-			}
+			process.stdout.write(json ? JSON.stringify(result, undefined, 2) : formatListResult(result))
 
 			process.stdout.write('\n')
 		},

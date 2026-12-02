@@ -1,8 +1,5 @@
 allowBuilds:
   esbuild: true
-minimumReleaseAgeExclude:
-  - '@kitschpatrol/chagent@0.8.0'
-  - yanki-connect@5.3.1
 peerDependencyRules:
   allowedVersions:
     # Remove once the installed version declares ESLint 10 support.
