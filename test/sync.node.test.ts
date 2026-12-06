@@ -2170,3 +2170,138 @@ describeWithFileFixture(
 		})
 	},
 )
+
+/**
+ * Confirm that a note's tags in Anki follow its frontmatter, except for the
+ * `leech` and `marked` tags Anki uses to record study state. Anki's scheduler
+ * adds `leech` on its own, so removing it would discard study data.
+ */
+describeWithFileFixture(
+	'tags removed from frontmatter and added in Anki',
+	{
+		assetPath: './test/assets/test-update-model-deck/',
+		cleanUpAnki: true,
+		cleanUpTempFiles: true,
+	},
+	(context) => {
+		const basicBody = "I'm the front of the card\n\n---\n\nI'm the back of the card\n"
+		const editedBasicBody = "I'm the front of the card\n\n---\n\nI'm the edited back of the card\n"
+		const reversedBody =
+			"I'm the front of the card\n\n---\n---\n\nI'm the edited back of the card\n"
+
+		/**
+		 * Rewrites the fixture's only note with the given frontmatter tags, keeping
+		 * the note ID an earlier sync wrote to the file.
+		 */
+		async function writeNote(tags: string[], body = basicBody): Promise<void> {
+			const filePath = context.markdownFiles[0]!
+			const { noteId } = await getAllFrontmatter(await fs.readFile(filePath, 'utf8'))
+			const frontmatter = [
+				...(typeof noteId === 'number' ? [`noteId: ${noteId}`] : []),
+				`tags: [${tags.join(', ')}]`,
+			]
+			await fs.writeFile(filePath, `---\n${frontmatter.join('\n')}\n---\n\n${body}`)
+		}
+
+		/**
+		 * Syncs the fixture's only note.
+		 *
+		 * @returns Every action the sync reported, and the ID of the synced note.
+		 */
+		async function syncNote(): Promise<{ actions: string[]; noteId: number }> {
+			const { synced } = await syncFiles(context.markdownFiles, {
+				ankiConnectOptions: {
+					autoLaunch: false,
+				},
+				ankiWeb: false,
+				dryRun: false,
+				namespace: context.namespace,
+				syncMediaAssets: 'off',
+			})
+
+			const noteId = synced[0]?.note.noteId
+			expect(noteId).toBeDefined()
+
+			return { actions: synced.map(({ action }) => action), noteId: noteId! }
+		}
+
+		async function getAnkiTags(noteId: number): Promise<string[]> {
+			const tags = await context.yankiConnect.note.getNoteTags({ note: noteId })
+			return tags.toSorted()
+		}
+
+		it(
+			'removes tags from Anki that are missing from frontmatter',
+			{ timeout: 60_000 },
+			async () => {
+				await writeNote(['first', 'second'])
+				const { noteId } = await syncNote()
+				expect(await getAnkiTags(noteId)).toEqual(['first', 'second'])
+
+				await writeNote(['first'])
+				expect(await syncNote()).toEqual({ actions: ['updated'], noteId })
+				expect(await getAnkiTags(noteId)).toEqual(['first'])
+
+				// Removing the last tag sends Anki an empty tag list
+				await writeNote([])
+				expect(await syncNote()).toEqual({ actions: ['updated'], noteId })
+				expect(await getAnkiTags(noteId)).toEqual([])
+
+				await context.yankiConnect.note.addTags({ notes: [noteId], tags: 'anki-only' })
+				expect(await getAnkiTags(noteId)).toEqual(['anki-only'])
+				expect(await syncNote()).toEqual({ actions: ['updated'], noteId })
+				expect(await getAnkiTags(noteId)).toEqual([])
+
+				expect(await syncNote()).toEqual({ actions: ['unchanged'], noteId })
+			},
+		)
+
+		it('matches a note that lost its ID to an Anki note with a leech tag', async () => {
+			await writeNote(['first'])
+			const { noteId } = await syncNote()
+			await context.yankiConnect.note.addTags({ notes: [noteId], tags: 'leech' })
+
+			const filePath = context.markdownFiles[0]!
+			const markdown = await fs.readFile(filePath, 'utf8')
+			await fs.writeFile(filePath, await setNoteIdInFrontmatter(markdown, undefined))
+
+			// A note that isn't matched is created again, and its Anki note deleted
+			expect(await syncNote()).toEqual({ actions: ['matched'], noteId })
+			expect(await getAnkiTags(noteId)).toEqual(expect.arrayContaining(['first', 'leech']))
+		})
+
+		// Kept last, since changing the note type back strands a card on
+		// AnkiConnect 25.x and sends the next sync through Anki's database check
+		it('keeps leech and marked tags added in Anki', { timeout: 60_000 }, async () => {
+			await writeNote(['first'])
+			const { noteId } = await syncNote()
+
+			// A space-separated string works on every supported AnkiConnect release
+			await context.yankiConnect.note.addTags({ notes: [noteId], tags: 'leech marked' })
+			expect(await syncNote()).toEqual({ actions: ['unchanged'], noteId })
+			expect(await getAnkiTags(noteId)).toEqual(['first', 'leech', 'marked'])
+
+			// Content edit
+			await writeNote(['first'], editedBasicBody)
+			expect(await syncNote()).toEqual({ actions: ['updated'], noteId })
+			expect(await getAnkiTags(noteId)).toEqual(['first', 'leech', 'marked'])
+
+			// Tag edit
+			await writeNote(['second'], editedBasicBody)
+			expect(await syncNote()).toEqual({ actions: ['updated'], noteId })
+			expect(await getAnkiTags(noteId)).toEqual(['leech', 'marked', 'second'])
+
+			// Note type change
+			await writeNote(['second'], reversedBody)
+			expect(await syncNote()).toEqual({ actions: ['updated'], noteId })
+			expect(await getAnkiTags(noteId)).toEqual(['leech', 'marked', 'second'])
+
+			// Every frontmatter tag removed
+			await writeNote([], reversedBody)
+			expect(await syncNote()).toEqual({ actions: ['updated'], noteId })
+			expect(await getAnkiTags(noteId)).toEqual(['leech', 'marked'])
+
+			expect(await syncNote()).toEqual({ actions: ['unchanged'], noteId })
+		})
+	},
+)

@@ -151,6 +151,8 @@ export async function addNote(
  * @param client An instance of YankiConnect
  * @param note A note read from a markdown file, with its new note type
  * @param noteId The ID of the note in Anki
+ * @param tags Every tag the note should have in Anki, replacing its current
+ *   tags
  * @throws {Error} If AnkiConnect rejects the update for any reason other than a
  *   missing Yanki note type
  */
@@ -158,12 +160,13 @@ async function changeNoteModel(
 	client: YankiConnect,
 	note: YankiNote,
 	noteId: number,
+	tags: string[],
 ): Promise<void> {
 	// The updateNoteModel command will update:
 	// - fields
 	// - tags
 	// - assigned model
-	const params = { note: { ...note, id: noteId, tags: note.tags ?? [] } }
+	const params = { note: { ...note, id: noteId, tags } }
 
 	try {
 		await client.note.updateNoteModel(params)
@@ -239,15 +242,16 @@ export async function updateNote(
 
 	if (fieldsChanged || tagsChanged || modelChanged) {
 		if (!dryRun) {
+			const tags = getTagsToWrite(localNote.tags ?? [], remoteNote.tags ?? [])
+
 			if (modelChanged) {
-				await changeNoteModel(client, localNote, localNote.noteId)
+				await changeNoteModel(client, localNote, localNote.noteId, tags)
 			} else {
 				// Fields the local note leaves out are cleared, as updateNoteModel does
 				const fields = {
 					...Object.fromEntries(Object.keys(remoteNote.fields).map((name) => [name, ''])),
 					...localNote.fields,
 				}
-				const tags = localNote.tags ?? []
 
 				// AnkiConnect 26.x runs updateNoteModel as a note type conversion even
 				// when the note type stays the same, which marks the collection's
@@ -303,17 +307,27 @@ function areFieldsEqual(
 	return true
 }
 
-export function areNotesEqual(noteA: YankiNote, noteB: YankiNote, includeId = true): boolean {
+/**
+ * Compares a note read from a markdown file with a note loaded from Anki. The
+ * order of the two notes matters for their tags, see `areTagsEqual`.
+ *
+ * @returns True if the notes are equal, false otherwise.
+ */
+export function areNotesEqual(
+	localNote: YankiNote,
+	remoteNote: YankiNote,
+	includeId = true,
+): boolean {
 	// Early exit on simple comparisons before expensive field/tag checks
-	if (includeId && noteA.noteId !== noteB.noteId) {
+	if (includeId && localNote.noteId !== remoteNote.noteId) {
 		return false
 	}
 
 	if (
-		noteA.deckName !== noteB.deckName ||
-		noteA.modelName !== noteB.modelName ||
-		!areFieldsEqual(noteA.fields, noteB.fields) ||
-		!areTagsEqual(noteA.tags ?? [], noteB.tags ?? [])
+		localNote.deckName !== remoteNote.deckName ||
+		localNote.modelName !== remoteNote.modelName ||
+		!areFieldsEqual(localNote.fields, remoteNote.fields) ||
+		!areTagsEqual(localNote.tags ?? [], remoteNote.tags ?? [])
 	) {
 		return false
 	}
@@ -322,22 +336,57 @@ export function areNotesEqual(noteA: YankiNote, noteB: YankiNote, includeId = tr
 }
 
 /**
- * Helper function to compare two arrays of tags. Note some nuances around case
- * insensitivity as discussed here:
- * https://github.com/kitschpatrol/yanki-obsidian/issues/44 Anki will
- * alphabetically sort tags, so we sort as well. Duplicate tags are ignored in
- * Anki, so we ignore them here: ['yes', 'yes'] is considered equal to ['yes'].
- * Tags in different orders are considered equal: ['yes', 'no'] is considered
- * equal to ['no', 'yes'].
+ * Tags Anki uses to record study state: its scheduler adds `leech` to notes
+ * with a card that keeps lapsing, and the reviewer's Mark Note command toggles
+ * `marked`. Yanki leaves them alone like the rest of a note's review history,
+ * so they are never removed from a note in Anki.
+ */
+const STUDY_STATE_TAGS = new Set(['leech', 'marked'])
+
+/**
+ * Anki treats tags that differ only by case as the same tag.
+ */
+function normalizeTag(tag: string): string {
+	return tag.normalize('NFC').toLowerCase()
+}
+
+/**
+ * Helper function to compare a local note's tags with its remote note's tags.
+ * Note some nuances around case insensitivity as discussed here:
+ * https://github.com/kitschpatrol/yanki-obsidian/issues/44 Duplicate tags are
+ * ignored in Anki, so we ignore them here: ['yes', 'yes'] is considered equal
+ * to ['yes']. Tags in different orders are considered equal: ['yes', 'no'] is
+ * considered equal to ['no', 'yes'].
+ *
+ * Study state tags found only on the remote note are not a difference: ['yes']
+ * is considered equal to a remote ['yes', 'leech'].
  *
  * @returns True if the tags are equal, false otherwise.
  */
 function areTagsEqual(localTags: string[], remoteTags: string[]): boolean {
-	// Create a set of both tags
-	const localTagsSet = new Set(localTags.map((tag) => tag.normalize('NFC').toLowerCase()))
-	const remoteTagsSet = new Set(remoteTags.map((tag) => tag.normalize('NFC').toLowerCase()))
+	const localTagsSet = new Set(localTags.map((tag) => normalizeTag(tag)))
+	const remoteTagsSet = new Set(remoteTags.map((tag) => normalizeTag(tag)))
 
-	return localTagsSet.symmetricDifference(remoteTagsSet).size === 0
+	return (
+		localTagsSet.isSubsetOf(remoteTagsSet) &&
+		remoteTagsSet.difference(localTagsSet).isSubsetOf(STUDY_STATE_TAGS)
+	)
+}
+
+/**
+ * Builds the tag list to send to Anki when a note's tags are replaced.
+ *
+ * @returns The local note's tags, followed by any study state tags found only
+ *   on the remote note.
+ */
+function getTagsToWrite(localTags: string[], remoteTags: string[]): string[] {
+	const localTagsSet = new Set(localTags.map((tag) => normalizeTag(tag)))
+	const remoteStudyStateTags = remoteTags.filter((tag) => {
+		const normalizedTag = normalizeTag(tag)
+		return STUDY_STATE_TAGS.has(normalizedTag) && !localTagsSet.has(normalizedTag)
+	})
+
+	return [...localTags, ...remoteStudyStateTags]
 }
 
 /**
