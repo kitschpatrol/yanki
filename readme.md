@@ -113,7 +113,7 @@ Tag array contents _must_ be primitive string values. Any non-string values will
 
 The frontmatter is the single point of truth for a note's tags. Tags you remove from the frontmatter are removed from the note in Anki, and tags you add to a note only in Anki are removed on the next sync.
 
-The exceptions are Anki's `leech` and `marked` tags. Anki adds these itself to keep track of cards you're struggling with and notes you've marked during review, so Yanki leaves them alone.
+The exceptions are Anki's `leech` and `marked` tags. Anki adds these itself to keep track of cards you're struggling with and notes you've marked during review, so Yanki never removes them from a note in Anki. That includes a `leech` or `marked` tag you added through the frontmatter: taking it back out of the frontmatter leaves it on the note, so remove it in Anki instead.
 
 ### Intelligent synchronization
 

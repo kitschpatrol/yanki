@@ -2230,6 +2230,8 @@ describeWithFileFixture(
 			return tags.toSorted()
 		}
 
+		// Kept first, since the later tests add `leech` and `marked` to the shared
+		// note, and no sync removes those
 		it(
 			'removes tags from Anki that are missing from frontmatter',
 			{ timeout: 60_000 },
@@ -2267,7 +2269,7 @@ describeWithFileFixture(
 
 			// A note that isn't matched is created again, and its Anki note deleted
 			expect(await syncNote()).toEqual({ actions: ['matched'], noteId })
-			expect(await getAnkiTags(noteId)).toEqual(expect.arrayContaining(['first', 'leech']))
+			expect(await getAnkiTags(noteId)).toEqual(['first', 'leech'])
 		})
 
 		// Kept last, since changing the note type back strands a card on

@@ -145,6 +145,9 @@ describe('areNotesEqual', () => {
 		{ equal: false, local: ['a', 'leech'], remote: ['a'] },
 		{ equal: false, local: ['a', 'marked'], remote: ['a', 'leech'] },
 		{ equal: false, local: ['a'], remote: ['a', 'b'] },
+		{ equal: false, local: ['a'], remote: ['a', 'leech::sub'] },
+		{ equal: false, local: ['a'], remote: ['a', 'parent::marked'] },
+		{ equal: false, local: ['a'], remote: ['a', 'leeches'] },
 		{ equal: true, local: ['Foo', 'foo'], remote: ['Foo'] },
 	])(
 		'ignores only the leech and marked tags the remote note adds: $local and $remote',
@@ -162,6 +165,13 @@ describe('areNotesEqual', () => {
 			fields: { Back: 'e\u{301}', Front: 'f', YankiNamespace: 'test' },
 		})
 		expect(areNotesEqual(noteA, noteB)).toBe(true)
+	})
+
+	it('handles unicode normalization in tags', () => {
+		// É as single codepoint vs. e + combining accent
+		const localNote = makeNote({ tags: ['caf\u{E9}'] })
+		const remoteNote = makeNote({ tags: ['cafe\u{301}', 'leech'] })
+		expect(areNotesEqual(localNote, remoteNote)).toBe(true)
 	})
 
 	it('handles undefined tags as empty arrays', () => {
@@ -497,6 +507,18 @@ describe('updateNote', () => {
 			local: ['Leech', 'new-tag'],
 			remote: ['leech'],
 		},
+		{
+			description: 'Anki has them in another case',
+			expected: ['leech', 'new-tag'],
+			local: ['leech', 'new-tag'],
+			remote: ['Leech'],
+		},
+		{
+			description: 'Anki has other tags that only resemble them',
+			expected: ['tag', 'leech'],
+			local: ['tag'],
+			remote: ['tag', 'leech', 'leech::sub', 'marked::later', 'leeches'],
+		},
 	])(
 		'keeps the leech and marked tags Anki added when $description',
 		async ({ expected, local: localTags, remote: remoteTags }) => {
@@ -505,7 +527,8 @@ describe('updateNote', () => {
 				note: { updateNote: vi.fn().mockResolvedValue(undefined) },
 			}
 
-			const local = makeNote({ tags: localTags })
+			// A copy, so tags merged into the local note's own array would show below
+			const local = makeNote({ tags: structuredClone(localTags) })
 			const remote = makeNote({ cards: [10], tags: remoteTags })
 
 			const result = await updateNote(client as never, local, remote, false)
@@ -639,7 +662,7 @@ describe('updateNote', () => {
 				},
 			}
 
-			const local = makeNote({ modelName: 'Yanki - Cloze', tags: localTags })
+			const local = makeNote({ modelName: 'Yanki - Cloze', tags: structuredClone(localTags) })
 			const remote = makeNote({ cards: [10], modelName: 'Yanki - Basic', tags: remoteTags })
 
 			const result = await updateNote(client as never, local, remote, false)
