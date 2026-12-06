@@ -1,3 +1,4 @@
+/* eslint-disable max-lines */
 import { describe, expect, it, vi } from 'vitest'
 import { AnkiConnectUnreachableError } from 'yanki-connect'
 import type { YankiNote } from '../src/lib/model/note'
@@ -135,6 +136,28 @@ describe('areNotesEqual', () => {
 		expect(areNotesEqual(noteB, noteA)).toBe(false)
 	})
 
+	it.each([
+		{ equal: true, local: ['a'], remote: ['a', 'leech'] },
+		{ equal: true, local: ['a'], remote: ['a', 'Marked'] },
+		{ equal: true, local: [], remote: ['leech', 'marked'] },
+		{ equal: true, local: ['a', 'Leech'], remote: ['a', 'leech'] },
+		{ equal: false, local: ['a'], remote: ['a', 'b', 'leech'] },
+		{ equal: false, local: ['a', 'leech'], remote: ['a'] },
+		{ equal: false, local: ['a', 'marked'], remote: ['a', 'leech'] },
+		{ equal: false, local: ['a'], remote: ['a', 'b'] },
+		{ equal: false, local: ['a'], remote: ['a', 'leech::sub'] },
+		{ equal: false, local: ['a'], remote: ['a', 'parent::marked'] },
+		{ equal: false, local: ['a'], remote: ['a', 'leeches'] },
+		{ equal: true, local: ['Foo', 'foo'], remote: ['Foo'] },
+	])(
+		'ignores only the leech and marked tags the remote note adds: $local and $remote',
+		({ equal, local, remote }) => {
+			const localNote = makeNote({ tags: local })
+			const remoteNote = makeNote({ tags: remote })
+			expect(areNotesEqual(localNote, remoteNote)).toBe(equal)
+		},
+	)
+
 	it('handles unicode normalization in fields', () => {
 		// É as single codepoint vs. e + combining accent
 		const noteA = makeNote({ fields: { Back: '\u{E9}', Front: 'f', YankiNamespace: 'test' } })
@@ -142,6 +165,13 @@ describe('areNotesEqual', () => {
 			fields: { Back: 'e\u{301}', Front: 'f', YankiNamespace: 'test' },
 		})
 		expect(areNotesEqual(noteA, noteB)).toBe(true)
+	})
+
+	it('handles unicode normalization in tags', () => {
+		// É as single codepoint vs. e + combining accent
+		const localNote = makeNote({ tags: ['caf\u{E9}'] })
+		const remoteNote = makeNote({ tags: ['cafe\u{301}', 'leech'] })
+		expect(areNotesEqual(localNote, remoteNote)).toBe(true)
 	})
 
 	it('handles undefined tags as empty arrays', () => {
@@ -417,6 +447,125 @@ describe('updateNote', () => {
 		expect(client.note.updateNote).toHaveBeenCalledWith({ note: { id: 1, tags: [] } })
 	})
 
+	it.each(['leech', 'marked', 'Leech'])(
+		'leaves a note alone when its only difference is a %s tag in Anki',
+		async (studyStateTag) => {
+			const local = makeNote({ tags: ['tag'] })
+			const remote = makeNote({ cards: [10], tags: ['tag', studyStateTag] })
+
+			// Any client access would throw, since the client is empty
+			const result = await updateNote({} as never, local, remote, false)
+			expect(result).toBe(false)
+		},
+	)
+
+	it('leaves tags out of a field edit when Anki has added a leech tag', async () => {
+		const client = {
+			media: { getMediaFilesNames: vi.fn().mockResolvedValue([]) },
+			note: { updateNote: vi.fn().mockResolvedValue(undefined) },
+		}
+
+		const local = makeNote({
+			fields: { Back: 'new back', Front: 'front', YankiNamespace: 'test' },
+			tags: ['tag'],
+		})
+		const remote = makeNote({
+			cards: [10],
+			fields: { Back: 'old back', Front: 'front', YankiNamespace: 'test' },
+			tags: ['tag', 'leech'],
+		})
+
+		const result = await updateNote(client as never, local, remote, false)
+		expect(result).toBe(true)
+		expect(client.note.updateNote).toHaveBeenCalledWith({
+			note: { fields: { Back: 'new back', Front: 'front', YankiNamespace: 'test' }, id: 1 },
+		})
+	})
+
+	it.each([
+		{
+			description: 'a tag is added',
+			expected: ['tag', 'new-tag', 'leech'],
+			local: ['tag', 'new-tag'],
+			remote: ['tag', 'leech'],
+		},
+		{
+			description: 'a tag is removed',
+			expected: ['tag', 'leech'],
+			local: ['tag'],
+			remote: ['tag', 'old-tag', 'leech'],
+		},
+		{
+			description: 'every local tag is removed',
+			expected: ['leech', 'Marked'],
+			local: undefined,
+			remote: ['old-tag', 'leech', 'Marked'],
+		},
+		{
+			description: 'the local note has them in another case',
+			expected: ['Leech', 'new-tag'],
+			local: ['Leech', 'new-tag'],
+			remote: ['leech'],
+		},
+		{
+			description: 'Anki has them in another case',
+			expected: ['leech', 'new-tag'],
+			local: ['leech', 'new-tag'],
+			remote: ['Leech'],
+		},
+		{
+			description: 'Anki has other tags that only resemble them',
+			expected: ['tag', 'leech'],
+			local: ['tag'],
+			remote: ['tag', 'leech', 'leech::sub', 'marked::later', 'leeches'],
+		},
+	])(
+		'keeps the leech and marked tags Anki added when $description',
+		async ({ expected, local: localTags, remote: remoteTags }) => {
+			const client = {
+				media: { getMediaFilesNames: vi.fn().mockResolvedValue([]) },
+				note: { updateNote: vi.fn().mockResolvedValue(undefined) },
+			}
+
+			// A copy, so tags merged into the local note's own array would show below
+			const local = makeNote({ tags: structuredClone(localTags) })
+			const remote = makeNote({ cards: [10], tags: remoteTags })
+
+			const result = await updateNote(client as never, local, remote, false)
+			expect(result).toBe(true)
+			expect(client.note.updateNote).toHaveBeenCalledWith({ note: { id: 1, tags: expected } })
+
+			// The local note is returned to callers in the sync results
+			expect(local.tags).toEqual(localTags)
+		},
+	)
+
+	it('keeps a leech tag Anki added when fields and tags both change', async () => {
+		const client = {
+			media: { getMediaFilesNames: vi.fn().mockResolvedValue([]) },
+			note: { updateNote: vi.fn().mockResolvedValue(undefined) },
+		}
+
+		const local = makeNote({
+			fields: { Back: 'new back', Front: 'front', YankiNamespace: 'test' },
+			tags: ['new-tag'],
+		})
+		const remote = makeNote({
+			cards: [10],
+			fields: { Back: 'old back', Front: 'front', YankiNamespace: 'test' },
+			tags: ['old-tag', 'leech'],
+		})
+
+		await updateNote(client as never, local, remote, false)
+		expect(client.note.updateNote).toHaveBeenCalledWith({
+			note: {
+				fields: { Back: 'new back', Front: 'front', YankiNamespace: 'test' },
+				id: 1,
+				tags: ['new-tag', 'leech'],
+			},
+		})
+	})
+
 	it('clears fields the local note leaves out', async () => {
 		const client = {
 			media: { getMediaFilesNames: vi.fn().mockResolvedValue([]) },
@@ -485,6 +634,48 @@ describe('updateNote', () => {
 		])
 		expect(client.note.updateNote).not.toHaveBeenCalled()
 	})
+
+	it.each([
+		{
+			description: 'its tags are otherwise unchanged',
+			expected: ['tag', 'leech', 'marked'],
+			local: ['tag'],
+			remote: ['tag', 'leech', 'marked'],
+		},
+		{
+			description: 'its tags change as well',
+			expected: ['new-tag', 'leech'],
+			local: ['new-tag'],
+			remote: ['old-tag', 'leech'],
+		},
+	])(
+		'keeps the leech and marked tags Anki added when the model changes and $description',
+		async ({ expected, local: localTags, remote: remoteTags }) => {
+			const client = {
+				media: { getMediaFilesNames: vi.fn().mockResolvedValue([]) },
+				model: { createModel: vi.fn() },
+				note: {
+					updateNoteModel: vi
+						.fn()
+						.mockRejectedValueOnce(new Error("Model 'Yanki - Cloze' not found"))
+						.mockResolvedValueOnce(undefined),
+				},
+			}
+
+			const local = makeNote({ modelName: 'Yanki - Cloze', tags: structuredClone(localTags) })
+			const remote = makeNote({ cards: [10], modelName: 'Yanki - Basic', tags: remoteTags })
+
+			const result = await updateNote(client as never, local, remote, false)
+			expect(result).toBe(true)
+
+			// The retry after creating the model sends the same tags
+			expect(client.note.updateNoteModel.mock.calls).toMatchObject([
+				[{ note: { id: 1, modelName: 'Yanki - Cloze', tags: expected } }],
+				[{ note: { id: 1, modelName: 'Yanki - Cloze', tags: expected } }],
+			])
+			expect(local.tags).toEqual(localTags)
+		},
+	)
 
 	it('creates model on demand during updateNoteModel', async () => {
 		const client = {
