@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Entries are drafted with LLM assistance via [Chagent](https://github.com/kitschpatrol/chagent).
 
-## [Unreleased]
+## [3.3.2] - 2026-12-06
 
 ### Fixed
 
@@ -31,6 +31,7 @@ Entries are drafted with LLM assistance via [Chagent](https://github.com/kitschp
 - Add `.claude/skills` to pnpm’s configured skill directories.
 - Update the pinned `actions/setup-node` action to `v7.2.0` and refresh the pinned actions for GitHub releases, changelog extraction, repository metadata, and dependency updates. Configure automated dependency updates to keep `pretty-ms` on 9.x.
 - Add unit and Anki-backed regression tests for note edits that leave the collection schema intact, tag removal and preservation, matching notes with missing IDs, dry runs, and note type conversion retries.
+- Pin `tinyexec` to `1.4.0` in the pnpm workspace to prevent `.cmd` shim failures when tsdown runs `pnpm pack` on Windows.
 
 ## [3.3.1] - 2026-12-02
 
@@ -1346,4 +1347,4 @@ Entries are drafted with LLM assistance via [Chagent](https://github.com/kitschp
 [3.2.4]: https://github.com/kitschpatrol/yanki/compare/v3.2.3...v3.2.4
 [3.3.0]: https://github.com/kitschpatrol/yanki/compare/v3.2.4...v3.3.0
 [3.3.1]: https://github.com/kitschpatrol/yanki/compare/v3.3.0...v3.3.1
-[Unreleased]: https://github.com/kitschpatrol/yanki/compare/v3.3.1...HEAD
+[3.3.2]: https://github.com/kitschpatrol/yanki/compare/v3.3.1...v3.3.2
