@@ -9,6 +9,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Entries are drafted with LLM assistance via [Chagent](https://github.com/kitschpatrol/chagent).
 
+## [Unreleased]
+
+### Fixed
+
+- Prevent field and tag edits from triggering a full AnkiWeb sync with AnkiConnect 26.x when the note type stays the same. Field-only edits also skip rewriting unchanged tags ([#36](https://github.com/kitschpatrol/yanki/pull/36)). (Thanks @woerndl for reporting and proposing the fix in [#35](https://github.com/kitschpatrol/yanki/issues/35).)
+- Sync ordinary tag removals from Markdown frontmatter to Anki even when no fields change. This includes removing the last tag and clearing ordinary tags added only in Anki.
+- Preserve Anki’s `leech` and `marked` tags through field, tag, and note type changes. Ignore Anki-only copies of these tags, regardless of case, when detecting changes or matching a note with a missing ID ([#37](https://github.com/kitschpatrol/yanki/pull/37)).
+- Retry a note type conversion once after creating the missing type and report the AnkiConnect error if the retry fails.
+- Roll back `pretty-ms` to `^9.3.1` to fix the standalone browser bundle’s use of the unsupported regular expression `v` flag on Chrome 100 and Firefox 110.
+
+### Documentation
+
+- Explain how Markdown frontmatter controls synced tags and how to remove the `leech` and `marked` exceptions in Anki.
+- Update the README’s contribution guidance to describe how the project publishes its Homebrew formula with `brewpub`.
+
+### Maintenance
+
+- Update `yanki-connect` to `^5.3.4` and `remark-flexible-markers` to `^1.4.0`.
+- Update pnpm to `12.26.0` and refresh `@kitschpatrol/chagent`, `brewpub`, `mdat-plugin-cli-help`, Playwright, and tsdown. Temporarily exempt `@kitschpatrol/chagent@0.10.0` and `yanki-connect@5.3.4` from pnpm’s minimum release age.
+- Add `.claude/skills` to pnpm’s configured skill directories.
+- Update the pinned `actions/setup-node` action to `v7.2.0` and refresh the pinned actions for GitHub releases, changelog extraction, repository metadata, and dependency updates. Configure automated dependency updates to keep `pretty-ms` on 9.x.
+- Add unit and Anki-backed regression tests for note edits that leave the collection schema intact, tag removal and preservation, matching notes with missing IDs, dry runs, and note type conversion retries.
+
 ## [3.3.1] - 2026-12-02
 
 ### Changed
@@ -1323,3 +1346,4 @@ Entries are drafted with LLM assistance via [Chagent](https://github.com/kitschp
 [3.2.4]: https://github.com/kitschpatrol/yanki/compare/v3.2.3...v3.2.4
 [3.3.0]: https://github.com/kitschpatrol/yanki/compare/v3.2.4...v3.3.0
 [3.3.1]: https://github.com/kitschpatrol/yanki/compare/v3.3.0...v3.3.1
+[Unreleased]: https://github.com/kitschpatrol/yanki/compare/v3.3.1...HEAD

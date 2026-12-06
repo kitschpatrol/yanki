@@ -1,5 +1,13 @@
 allowBuilds:
   esbuild: true
+minimumReleaseAgeExclude:
+  - '@kitschpatrol/chagent@0.10.0'
+  - yanki-connect@5.3.4
+# 1.5.0 breaks .cmd shims run by name on Windows, which fails tsdown's `pnpm pack`.
+# Remove once the fix in 1.5.1 passes the release-age check.
+# https://github.com/tinylibs/tinyexec/issues/207
+overrides:
+  tinyexec: 1.4.0
 peerDependencyRules:
   allowedVersions:
     # Remove once the installed version declares ESLint 10 support.
@@ -25,3 +33,4 @@ publicHoistPattern:
 skills:
   dirs:
     - .agents/skills
+    - .claude/skills
