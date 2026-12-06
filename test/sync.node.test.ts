@@ -16,6 +16,7 @@ import {
 	getFilteredDeckLoadOptions,
 	getFilteredDeckPackagePath,
 } from './fixtures/filtered-deck-scenarios'
+import { getSchemaModificationTime } from './utilities/anki-collection'
 import { deleteUnusedYankiModels } from './utilities/anki-connect'
 import { countLinesOfFrontmatter } from './utilities/frontmatter-counter'
 import { stableNoteIds, stablePrettyMs, stableResults } from './utilities/stable-sync-results'
@@ -2089,6 +2090,83 @@ describeWithFileFixture(
 			expect(reversedCard!.question).not.toContain(extra)
 			expect(reversedCard!.answer).toContain(front)
 			expect(reversedCard!.answer).toContain(extra)
+		})
+	},
+)
+
+/**
+ * Confirm that editing a note leaves the collection's schema modification time
+ * alone. Anki demands a full sync with AnkiWeb whenever it changes, which
+ * discards either the local or the remote collection.
+ *
+ * Reproduces https://github.com/kitschpatrol/yanki/issues/35
+ *
+ * Thanks `@woerndl` for reporting.
+ */
+describeWithFileFixture(
+	'note edits and full sync',
+	{
+		assetPath: './test/assets/test-update-model-deck/',
+		cleanUpAnki: true,
+		cleanUpTempFiles: true,
+	},
+	(context) => {
+		it.each([
+			{
+				description: 'content',
+				edit: (markdown: string) =>
+					markdown.replace("I'm the back of the card", "I'm the edited back of the card"),
+			},
+			{
+				description: 'tags',
+				// The first sync leaves the note ID in frontmatter at the top of the file
+				edit: (markdown: string) => markdown.replace('---', '---\ntags: [edited]'),
+			},
+		])('edits note $description without requiring a full sync', async ({ edit }) => {
+			// Creating Yanki's note types during the first sync modifies the schema,
+			// so the baseline is taken after it
+			await syncFiles(context.markdownFiles, {
+				ankiConnectOptions: {
+					autoLaunch: false,
+				},
+				ankiWeb: false,
+				dryRun: false,
+				namespace: context.namespace,
+				syncMediaAssets: 'off',
+			})
+
+			const schemaModificationTime = await getSchemaModificationTime(inject('ankiBasePath'))
+
+			const filePath = context.markdownFiles[0]!
+			const markdown = await fs.readFile(filePath, 'utf8')
+			await fs.writeFile(filePath, edit(markdown))
+
+			const results = await syncFiles(context.markdownFiles, {
+				ankiConnectOptions: {
+					autoLaunch: false,
+				},
+				ankiWeb: false,
+				dryRun: false,
+				namespace: context.namespace,
+				syncMediaAssets: 'off',
+			})
+
+			expect(results.synced.map(({ action }) => action)).toEqual(['updated'])
+			expect(await getSchemaModificationTime(inject('ankiBasePath'))).toBe(schemaModificationTime)
+
+			// Syncing again compares the file with the note Anki stored, so an edit
+			// Anki silently dropped would show up as another update
+			const resyncResults = await syncFiles(context.markdownFiles, {
+				ankiConnectOptions: {
+					autoLaunch: false,
+				},
+				ankiWeb: false,
+				dryRun: false,
+				namespace: context.namespace,
+				syncMediaAssets: 'off',
+			})
+
+			expect(resyncResults.synced.map(({ action }) => action)).toEqual(['unchanged'])
 		})
 	},
 )
