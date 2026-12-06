@@ -145,6 +145,51 @@ export async function addNote(
 }
 
 /**
+ * Changes a note's type, fields, and tags in Anki, creating the note type first
+ * if it's missing.
+ *
+ * @param client An instance of YankiConnect
+ * @param note A note read from a markdown file, with its new note type
+ * @param noteId The ID of the note in Anki
+ * @throws {Error} If AnkiConnect rejects the update for any reason other than a
+ *   missing Yanki note type
+ */
+async function changeNoteModel(
+	client: YankiConnect,
+	note: YankiNote,
+	noteId: number,
+): Promise<void> {
+	// The updateNoteModel command will update:
+	// - fields
+	// - tags
+	// - assigned model
+	const params = { note: { ...note, id: noteId, tags: note.tags ?? [] } }
+
+	try {
+		await client.note.updateNoteModel(params)
+	} catch (error) {
+		if (!(error instanceof Error)) {
+			throw new TypeError('Unknown error', { cause: error })
+		}
+
+		if (error.message !== `Model '${note.modelName}' not found`) {
+			// TODO What about missing decks?
+			// updateNoteModel does not throw deck exceptions...
+			throw error
+		}
+
+		// Create the model and try again
+		const model = yankiModels.find((model) => model.modelName === note.modelName)
+		if (model === undefined) {
+			throw new Error(`Model not found: ${note.modelName}`, { cause: error })
+		}
+
+		await ensureModelExists(client, model)
+		await client.note.updateNoteModel(params)
+	}
+}
+
+/**
  * Updates a note in Anki.
  *
  * @param client An instance of YankiConnect
@@ -188,54 +233,32 @@ export async function updateNote(
 		updated = true
 	}
 
-	if (
-		!areTagsEqual(localNote.tags ?? [], remoteNote.tags ?? []) ||
-		!areFieldsEqual(localNote.fields, remoteNote.fields) ||
-		localNote.modelName !== remoteNote.modelName
-	) {
+	const fieldsChanged = !areFieldsEqual(localNote.fields, remoteNote.fields)
+	const tagsChanged = !areTagsEqual(localNote.tags ?? [], remoteNote.tags ?? [])
+	const modelChanged = localNote.modelName !== remoteNote.modelName
+
+	if (fieldsChanged || tagsChanged || modelChanged) {
 		if (!dryRun) {
-			if (localNote.modelName === remoteNote.modelName) {
+			if (modelChanged) {
+				await changeNoteModel(client, localNote, localNote.noteId)
+			} else {
+				// Fields the local note leaves out are cleared, as updateNoteModel does
+				const fields = {
+					...Object.fromEntries(Object.keys(remoteNote.fields).map((name) => [name, ''])),
+					...localNote.fields,
+				}
+				const tags = localNote.tags ?? []
+
 				// AnkiConnect 26.x runs updateNoteModel as a note type conversion even
 				// when the note type stays the same, which marks the collection's
-				// schema as modified and makes Anki require a full sync with AnkiWeb
+				// schema as modified and makes Anki require a full sync with AnkiWeb.
+				// Unchanged parts are left out because AnkiConnect 25.x rewrites tags
+				// one at a time, resetting Anki's main window for each.
 				await client.note.updateNote({
-					note: {
-						fields: localNote.fields,
-						id: localNote.noteId,
-						tags: localNote.tags ?? [],
-					},
+					note: fieldsChanged
+						? { fields, id: localNote.noteId, ...(tagsChanged && { tags }) }
+						: { id: localNote.noteId, tags },
 				})
-			} else {
-				// The updateNoteModel command will update:
-				// - fields
-				// - tags
-				// - assigned model
-
-				try {
-					await client.note.updateNoteModel({
-						note: { ...localNote, id: localNote.noteId, tags: localNote.tags ?? [] },
-					})
-				} catch (error) {
-					if (error instanceof Error) {
-						if (error.message === `Model '${localNote.modelName}' not found`) {
-							// Create the model and try again
-							const model = yankiModels.find((model) => model.modelName === localNote.modelName)
-							if (model === undefined) {
-								throw new Error(`Model not found: ${localNote.modelName}`, { cause: error })
-							}
-
-							await ensureModelExists(client, model)
-
-							await updateNote(client, localNote, remoteNote, dryRun, fileAdapter)
-						} else {
-							// TODO What about missing decks?
-							// updateNoteModel does not throw deck exceptions...
-							throw error
-						}
-					} else {
-						throw new TypeError('Unknown error', { cause: error })
-					}
-				}
 			}
 
 			// Always try to update media, in case media assets are missing from Anki
@@ -313,10 +336,8 @@ function areTagsEqual(localTags: string[], remoteTags: string[]): boolean {
 	// Create a set of both tags
 	const localTagsSet = new Set(localTags.map((tag) => tag.normalize('NFC').toLowerCase()))
 	const remoteTagsSet = new Set(remoteTags.map((tag) => tag.normalize('NFC').toLowerCase()))
-	const allTagsSet = localTagsSet.union(remoteTagsSet)
 
-	// If the merged tags sets are the same size, then the tags must be equal
-	return allTagsSet.size === remoteTagsSet.size
+	return localTagsSet.symmetricDifference(remoteTagsSet).size === 0
 }
 
 /**

@@ -2153,6 +2153,20 @@ describeWithFileFixture(
 
 			expect(results.synced.map(({ action }) => action)).toEqual(['updated'])
 			expect(await getSchemaModificationTime(inject('ankiBasePath'))).toBe(schemaModificationTime)
+
+			// Syncing again compares the file with the note Anki stored, so an edit
+			// Anki silently dropped would show up as another update
+			const resyncResults = await syncFiles(context.markdownFiles, {
+				ankiConnectOptions: {
+					autoLaunch: false,
+				},
+				ankiWeb: false,
+				dryRun: false,
+				namespace: context.namespace,
+				syncMediaAssets: 'off',
+			})
+
+			expect(resyncResults.synced.map(({ action }) => action)).toEqual(['unchanged'])
 		})
 	},
 )

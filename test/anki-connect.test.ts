@@ -128,6 +128,13 @@ describe('areNotesEqual', () => {
 		expect(areNotesEqual(noteA, noteB)).toBe(false)
 	})
 
+	it('returns false when either note has an extra tag', () => {
+		const noteA = makeNote({ tags: ['alpha'] })
+		const noteB = makeNote({ tags: ['alpha', 'beta'] })
+		expect(areNotesEqual(noteA, noteB)).toBe(false)
+		expect(areNotesEqual(noteB, noteA)).toBe(false)
+	})
+
 	it('handles unicode normalization in fields', () => {
 		// É as single codepoint vs. e + combining accent
 		const noteA = makeNote({ fields: { Back: '\u{E9}', Front: 'f', YankiNamespace: 'test' } })
@@ -374,6 +381,80 @@ describe('updateNote', () => {
 		expect(client.note.updateNoteModel).not.toHaveBeenCalled()
 	})
 
+	it('leaves unchanged tags out of the update', async () => {
+		const client = {
+			media: { getMediaFilesNames: vi.fn().mockResolvedValue([]) },
+			note: { updateNote: vi.fn().mockResolvedValue(undefined) },
+		}
+
+		const local = makeNote({
+			fields: { Back: 'new back', Front: 'front', YankiNamespace: 'test' },
+			tags: ['tag'],
+		})
+		const remote = makeNote({
+			cards: [10],
+			fields: { Back: 'old back', Front: 'front', YankiNamespace: 'test' },
+			tags: ['tag'],
+		})
+
+		await updateNote(client as never, local, remote, false)
+		expect(client.note.updateNote).toHaveBeenCalledWith({
+			note: { fields: { Back: 'new back', Front: 'front', YankiNamespace: 'test' }, id: 1 },
+		})
+	})
+
+	it('leaves unchanged fields out of the update and clears missing tags', async () => {
+		const client = {
+			media: { getMediaFilesNames: vi.fn().mockResolvedValue([]) },
+			note: { updateNote: vi.fn().mockResolvedValue(undefined) },
+		}
+
+		const local = makeNote({ tags: undefined })
+		const remote = makeNote({ cards: [10], tags: ['old-tag'] })
+
+		const result = await updateNote(client as never, local, remote, false)
+		expect(result).toBe(true)
+		expect(client.note.updateNote).toHaveBeenCalledWith({ note: { id: 1, tags: [] } })
+	})
+
+	it('clears fields the local note leaves out', async () => {
+		const client = {
+			media: { getMediaFilesNames: vi.fn().mockResolvedValue([]) },
+			note: { updateNote: vi.fn().mockResolvedValue(undefined) },
+		}
+
+		const modelName = 'Yanki - Basic (and reversed card with extra)'
+		const local = makeNote({
+			fields: { Back: 'back', Front: 'front', YankiNamespace: 'test' },
+			modelName,
+		})
+		const remote = makeNote({
+			cards: [10, 11],
+			fields: { Back: 'back', Extra: 'old extra', Front: 'front', YankiNamespace: 'test' },
+			modelName,
+		})
+
+		await updateNote(client as never, local, remote, false)
+		expect(client.note.updateNote).toHaveBeenCalledWith({
+			note: {
+				fields: { Back: 'back', Extra: '', Front: 'front', YankiNamespace: 'test' },
+				id: 1,
+			},
+		})
+	})
+
+	it('skips field and tag updates in dry run mode', async () => {
+		const local = makeNote({
+			fields: { Back: 'new back', Front: 'front', YankiNamespace: 'test' },
+			tags: ['new-tag'],
+		})
+		const remote = makeNote({ cards: [10] })
+
+		// Any client access would throw, since the client is empty
+		const result = await updateNote({} as never, local, remote, true)
+		expect(result).toBe(true)
+	})
+
 	it('updates the model, fields, and tags via updateNoteModel when the model changes', async () => {
 		const client = {
 			media: { getMediaFilesNames: vi.fn().mockResolvedValue(['existing.png']) },
@@ -399,9 +480,9 @@ describe('updateNote', () => {
 
 		const result = await updateNote(client as never, local, remote, false)
 		expect(result).toBe(true)
-		expect(client.note.updateNoteModel).toHaveBeenCalledWith({
-			note: { ...local, id: 1 },
-		})
+		expect(client.note.updateNoteModel.mock.lastCall).toMatchObject([
+			{ note: { fields: local.fields, id: 1, modelName: 'Yanki - Cloze', tags: ['new-tag'] } },
+		])
 		expect(client.note.updateNote).not.toHaveBeenCalled()
 	})
 
@@ -432,6 +513,24 @@ describe('updateNote', () => {
 		const result = await updateNote(client as never, local, remote, false)
 		expect(result).toBe(true)
 		expect(client.model.createModel).toHaveBeenCalled()
+		expect(client.note.updateNoteModel).toHaveBeenCalledTimes(2)
+	})
+
+	it('rethrows when updateNoteModel still fails after creating the model', async () => {
+		const client = {
+			model: { createModel: vi.fn() },
+			note: {
+				updateNoteModel: vi.fn().mockRejectedValue(new Error("Model 'Yanki - Basic' not found")),
+			},
+		}
+
+		const local = makeNote({ noteId: 1 })
+		const remote = makeNote({ cards: [10], modelName: 'Yanki - Cloze', noteId: 1 })
+
+		await expect(updateNote(client as never, local, remote, false)).rejects.toThrow(
+			"Model 'Yanki - Basic' not found",
+		)
+		expect(client.note.updateNoteModel).toHaveBeenCalledTimes(2)
 	})
 
 	it('rethrows unrecognized errors during updateNoteModel', async () => {
