@@ -18,5 +18,6 @@ export default cspellConfig({
 		'thisnotehasaverylongonewordtitlecanwestillsplititusingthetruncationalgorithm',
 		'trackoor',
 		'vmatrix',
+		'woerndl',
 	],
 })
