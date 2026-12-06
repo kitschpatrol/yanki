@@ -194,34 +194,47 @@ export async function updateNote(
 		localNote.modelName !== remoteNote.modelName
 	) {
 		if (!dryRun) {
-			// The updateNoteModel command will update:
-			// - fields
-			// - tags
-			// - assigned model
-
-			try {
-				await client.note.updateNoteModel({
-					note: { ...localNote, id: localNote.noteId, tags: localNote.tags ?? [] },
+			if (localNote.modelName === remoteNote.modelName) {
+				// AnkiConnect 26.x runs updateNoteModel as a note type conversion even
+				// when the note type stays the same, which marks the collection's
+				// schema as modified and makes Anki require a full sync with AnkiWeb
+				await client.note.updateNote({
+					note: {
+						fields: localNote.fields,
+						id: localNote.noteId,
+						tags: localNote.tags ?? [],
+					},
 				})
-			} catch (error) {
-				if (error instanceof Error) {
-					if (error.message === `Model '${localNote.modelName}' not found`) {
-						// Create the model and try again
-						const model = yankiModels.find((model) => model.modelName === localNote.modelName)
-						if (model === undefined) {
-							throw new Error(`Model not found: ${localNote.modelName}`, { cause: error })
+			} else {
+				// The updateNoteModel command will update:
+				// - fields
+				// - tags
+				// - assigned model
+
+				try {
+					await client.note.updateNoteModel({
+						note: { ...localNote, id: localNote.noteId, tags: localNote.tags ?? [] },
+					})
+				} catch (error) {
+					if (error instanceof Error) {
+						if (error.message === `Model '${localNote.modelName}' not found`) {
+							// Create the model and try again
+							const model = yankiModels.find((model) => model.modelName === localNote.modelName)
+							if (model === undefined) {
+								throw new Error(`Model not found: ${localNote.modelName}`, { cause: error })
+							}
+
+							await ensureModelExists(client, model)
+
+							await updateNote(client, localNote, remoteNote, dryRun, fileAdapter)
+						} else {
+							// TODO What about missing decks?
+							// updateNoteModel does not throw deck exceptions...
+							throw error
 						}
-
-						await ensureModelExists(client, model)
-
-						await updateNote(client, localNote, remoteNote, dryRun, fileAdapter)
 					} else {
-						// TODO What about missing decks?
-						// updateNoteModel does not throw deck exceptions...
-						throw error
+						throw new TypeError('Unknown error', { cause: error })
 					}
-				} else {
-					throw new TypeError('Unknown error', { cause: error })
 				}
 			}
 

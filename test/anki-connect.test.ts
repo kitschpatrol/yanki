@@ -341,25 +341,68 @@ describe('updateNote', () => {
 		expect(changeDeck).not.toHaveBeenCalled()
 	})
 
-	it('updates fields and tags via updateNoteModel', async () => {
+	it('updates fields and tags via updateNote when the model is unchanged', async () => {
 		const client = {
 			media: { getMediaFilesNames: vi.fn().mockResolvedValue(['existing.png']) },
-			note: { updateNoteModel: vi.fn().mockResolvedValue(undefined) },
+			note: {
+				updateNote: vi.fn().mockResolvedValue(undefined),
+				updateNoteModel: vi.fn(),
+			},
 		}
 
 		const local = makeNote({
 			fields: { Back: 'new back', Front: 'new front', YankiNamespace: 'test' },
 			noteId: 1,
+			tags: ['new-tag'],
 		})
 		const remote = makeNote({
 			cards: [10],
 			fields: { Back: 'old back', Front: 'old front', YankiNamespace: 'test' },
 			noteId: 1,
+			tags: ['old-tag'],
 		})
 
 		const result = await updateNote(client as never, local, remote, false)
 		expect(result).toBe(true)
-		expect(client.note.updateNoteModel).toHaveBeenCalled()
+		expect(client.note.updateNote).toHaveBeenCalledWith({
+			note: {
+				fields: { Back: 'new back', Front: 'new front', YankiNamespace: 'test' },
+				id: 1,
+				tags: ['new-tag'],
+			},
+		})
+		expect(client.note.updateNoteModel).not.toHaveBeenCalled()
+	})
+
+	it('updates the model, fields, and tags via updateNoteModel when the model changes', async () => {
+		const client = {
+			media: { getMediaFilesNames: vi.fn().mockResolvedValue(['existing.png']) },
+			note: {
+				updateNote: vi.fn(),
+				updateNoteModel: vi.fn().mockResolvedValue(undefined),
+			},
+		}
+
+		const local = makeNote({
+			fields: { Back: 'new back', Front: 'new front', YankiNamespace: 'test' },
+			modelName: 'Yanki - Cloze',
+			noteId: 1,
+			tags: ['new-tag'],
+		})
+		const remote = makeNote({
+			cards: [10],
+			fields: { Back: 'old back', Front: 'old front', YankiNamespace: 'test' },
+			modelName: 'Yanki - Basic',
+			noteId: 1,
+			tags: ['old-tag'],
+		})
+
+		const result = await updateNote(client as never, local, remote, false)
+		expect(result).toBe(true)
+		expect(client.note.updateNoteModel).toHaveBeenCalledWith({
+			note: { ...local, id: 1 },
+		})
+		expect(client.note.updateNote).not.toHaveBeenCalled()
 	})
 
 	it('creates model on demand during updateNoteModel', async () => {
@@ -382,6 +425,7 @@ describe('updateNote', () => {
 		const remote = makeNote({
 			cards: [10],
 			fields: { Back: 'old', Front: 'front', YankiNamespace: 'test' },
+			modelName: 'Yanki - Cloze',
 			noteId: 1,
 		})
 
@@ -404,6 +448,7 @@ describe('updateNote', () => {
 		const remote = makeNote({
 			cards: [10],
 			fields: { Back: 'old', Front: 'front', YankiNamespace: 'test' },
+			modelName: 'Yanki - Cloze',
 			noteId: 1,
 		})
 
@@ -426,6 +471,7 @@ describe('updateNote', () => {
 		const remote = makeNote({
 			cards: [10],
 			fields: { Back: 'old', Front: 'front', YankiNamespace: 'test' },
+			modelName: 'Yanki - Cloze',
 			noteId: 1,
 		})
 
