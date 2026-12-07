@@ -1,5 +1,7 @@
 import { parse as yamlParse, stringify as yamlStringify } from 'yaml'
 
+const BYTE_ORDER_MARK = '\u{FEFF}'
+const FRONTMATTER_FENCE_REGEX = /^---[\t ]*$/u
 const NEWLINE_REGEX = /\r?\n/u
 
 export type Frontmatter = {
@@ -27,11 +29,10 @@ export async function setNoteIdInFrontmatter(
 	markdown: string,
 	noteId: number | undefined,
 ): Promise<string> {
-	const [frontmatterStart, frontmatterEnd] = getFrontmatterRange(markdown)
+	const { byteOrderMark, lines } = splitLines(markdown)
+	const frontmatterEnd = getFrontmatterEnd(lines)
 
-	const lines = markdown.split(NEWLINE_REGEX)
-
-	if (frontmatterStart === undefined || frontmatterEnd === undefined) {
+	if (frontmatterEnd === undefined) {
 		// No frontmatter if no noteId is provided
 		if (noteId === undefined) {
 			return markdown
@@ -40,10 +41,10 @@ export async function setNoteIdInFrontmatter(
 		// Add frontmatter with noteID
 		const newFrontmatter = yamlStringify({ noteId }).trim()
 
-		return ['---', newFrontmatter, '---\n', ...lines].join('\n')
+		return `${byteOrderMark}${['---', newFrontmatter, '---\n', ...lines].join('\n')}`
 	}
 
-	const frontmatter = lines.slice(frontmatterStart + 1, frontmatterEnd).join('\n')
+	const frontmatter = lines.slice(1, frontmatterEnd).join('\n')
 	const parsedFrontmatter = ((await yamlParse(frontmatter)) ?? {}) as Record<string, unknown>
 
 	if (noteId === undefined) {
@@ -56,9 +57,12 @@ export async function setNoteIdInFrontmatter(
 
 			// Strip leading empty line if present
 			// (This is a common artifact of formatting Markdown files with frontmatter)
-			return markdownWithoutFrontmatter[0]?.trim() === ''
-				? markdownWithoutFrontmatter.slice(1).join('\n')
-				: markdownWithoutFrontmatter.join('\n')
+			const remainingLines =
+				markdownWithoutFrontmatter[0]?.trim() === ''
+					? markdownWithoutFrontmatter.slice(1)
+					: markdownWithoutFrontmatter
+
+			return `${byteOrderMark}${remainingLines.join('\n')}`
 		}
 	} else {
 		parsedFrontmatter.noteId = noteId
@@ -68,31 +72,42 @@ export async function setNoteIdInFrontmatter(
 		lineWidth: 0,
 	}).trim()
 
-	return [
-		...lines.slice(0, frontmatterStart + 1),
-		newFrontmatter,
-		...lines.slice(frontmatterEnd),
-	].join('\n')
+	const newLines = [...lines.slice(0, 1), newFrontmatter, ...lines.slice(frontmatterEnd)]
+
+	return `${byteOrderMark}${newLines.join('\n')}`
 }
 
-function getFrontmatterRange(
-	markdown: string,
-): [start: number | undefined, end: number | undefined] {
-	const lines = markdown.split(NEWLINE_REGEX)
+/**
+ * Splits Markdown into its lines, setting aside a leading byte order mark. The
+ * Markdown parser skips the mark, so frontmatter starts right after it.
+ */
+function splitLines(markdown: string): { byteOrderMark: string; lines: string[] } {
+	const byteOrderMark = markdown.startsWith(BYTE_ORDER_MARK) ? BYTE_ORDER_MARK : ''
 
-	// Ensure that the frontmatter is at the top of the file
-	if (!lines.join('').trimStart().startsWith('---')) {
-		return [undefined, undefined]
+	return { byteOrderMark, lines: markdown.slice(byteOrderMark.length).split(NEWLINE_REGEX) }
+}
+
+/**
+ * Finds the end of the frontmatter by the Markdown parser's rules, so that a
+ * note ID is only ever written where it will be read back. The opening `---`
+ * fence has to be the first line, and both fences may only be followed by
+ * spaces or tabs.
+ *
+ * @returns The index of the closing fence's line, or undefined if the lines
+ *   don't start with frontmatter.
+ */
+function getFrontmatterEnd(lines: string[]): number | undefined {
+	const [firstLine] = lines
+
+	if (firstLine === undefined || !FRONTMATTER_FENCE_REGEX.test(firstLine)) {
+		return undefined
 	}
 
-	const frontmatterStart = lines.findIndex((line) => line.startsWith('---'))
 	const frontmatterEnd = lines.findIndex(
-		(line, index) => index > frontmatterStart && line.startsWith('---'),
+		(line, index) => index > 0 && FRONTMATTER_FENCE_REGEX.test(line),
 	)
 
-	return frontmatterStart === -1 || frontmatterEnd === -1
-		? [undefined, undefined]
-		: [frontmatterStart, frontmatterEnd]
+	return frontmatterEnd === -1 ? undefined : frontmatterEnd
 }
 
 /**
@@ -102,17 +117,15 @@ function getFrontmatterRange(
  *   no frontmatter is found.
  */
 export async function getAllFrontmatter(markdown: string): Promise<Record<string, unknown>> {
-	const [frontmatterStart, frontmatterEnd] = getFrontmatterRange(markdown)
+	const { lines } = splitLines(markdown)
+	const frontmatterEnd = getFrontmatterEnd(lines)
 
-	if (frontmatterStart === undefined || frontmatterEnd === undefined) {
+	if (frontmatterEnd === undefined) {
 		return {}
 	}
 
 	// TODO rejoin with same ending...
-	const frontmatter = markdown
-		.split(NEWLINE_REGEX)
-		.slice(frontmatterStart + 1, frontmatterEnd)
-		.join('\n')
+	const frontmatter = lines.slice(1, frontmatterEnd).join('\n')
 
 	return ((await yamlParse(frontmatter)) ?? {}) as Record<string, unknown>
 }
