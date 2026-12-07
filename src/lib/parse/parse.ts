@@ -58,6 +58,8 @@ export const defaultGetNoteFromMarkdownOptions: GetNoteFromMarkdownOptions = {
 	...defaultGlobalOptions,
 }
 
+const WHOLE_NUMBER_REGEX = /^\d+$/u
+
 export async function getNoteFromMarkdown(
 	markdown: string,
 	options?: Partial<GetNoteFromMarkdownOptions>,
@@ -274,11 +276,29 @@ export async function getNoteFromMarkdown(
 			YankiNamespace: sanitizedNamespace,
 		},
 		modelName,
-		noteId: frontmatter.noteId ?? undefined,
+		noteId: parseNoteId(frontmatter.noteId),
 		tags: obsidianTagsToAnkiTags(frontmatter.tags),
 	}
 
 	return note
+}
+
+/**
+ * The YAML parser reads a quoted note ID (`noteId: "1700000000000"`) as a
+ * string, which never equals the note's ID in Anki. A whole number written as a
+ * string is coerced to a number, and any other value that isn't a number counts
+ * as a missing note ID.
+ */
+function parseNoteId(noteId: unknown): number | undefined {
+	if (typeof noteId === 'number') {
+		return noteId
+	}
+
+	if (typeof noteId === 'string' && WHOLE_NUMBER_REGEX.test(noteId)) {
+		return Number(noteId)
+	}
+
+	return undefined
 }
 
 /**
