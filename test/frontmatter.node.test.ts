@@ -17,6 +17,10 @@ describe('setNoteIdInFrontmatter', () => {
 		{ markdown: `${FRONTMATTER}${CONTENT}`, name: 'frontmatter' },
 		{ markdown: CONTENT, name: 'no frontmatter' },
 		{
+			markdown: `--- \nnoteId: 111\n---\t\n\n${CONTENT}`,
+			name: 'spaces and tabs after its frontmatter fences',
+		},
+		{
 			markdown: `${BYTE_ORDER_MARK}${FRONTMATTER}${CONTENT}`,
 			name: 'a byte order mark before its frontmatter',
 		},
@@ -38,4 +42,30 @@ describe('setNoteIdInFrontmatter', () => {
 
 		expect(noteAfter).toEqual({ ...noteBefore, noteId: 222 })
 	})
+
+	it.each([
+		{
+			expected: `${BYTE_ORDER_MARK}---\nnoteId: 222\n---\n\n${CONTENT}`,
+			markdown: `${BYTE_ORDER_MARK}${FRONTMATTER}${CONTENT}`,
+			name: 'changing a note ID',
+			noteId: 222,
+		},
+		{
+			expected: `${BYTE_ORDER_MARK}---\nnoteId: 222\n---\n\n${CONTENT}`,
+			markdown: `${BYTE_ORDER_MARK}${CONTENT}`,
+			name: 'adding a note ID',
+			noteId: 222,
+		},
+		{
+			expected: `${BYTE_ORDER_MARK}${CONTENT}`,
+			markdown: `${BYTE_ORDER_MARK}${FRONTMATTER}${CONTENT}`,
+			name: 'removing a note ID',
+			noteId: undefined,
+		},
+	])(
+		'keeps a byte order mark at the start of the file when $name',
+		async ({ expected, markdown, noteId }) => {
+			expect(await setNoteIdInFrontmatter(markdown, noteId)).toBe(expected)
+		},
+	)
 })
