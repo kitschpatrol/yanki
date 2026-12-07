@@ -22,6 +22,7 @@ import { countLinesOfFrontmatter } from './utilities/frontmatter-counter'
 import { stableNoteIds, stablePrettyMs, stableResults } from './utilities/stable-sync-results'
 
 const NOTE_ID_REGEX = /noteId: \d+/v
+const NOTE_ID_VALUE_REGEX = /(?<=noteId: )\d+/v
 
 describeWithFileFixture(
 	'model types',
@@ -776,6 +777,46 @@ describeWithFileFixture(
 			expect(ids2).toEqual(ids3)
 
 			expect(stableResults(results3)).toMatchSnapshot()
+		})
+
+		it('updates notes in place when their note IDs are quoted strings', async () => {
+			// First, sync the files so they come back with an id
+			const results = await syncFiles(context.markdownFiles, {
+				ankiConnectOptions: {
+					autoLaunch: false,
+				},
+				ankiWeb: false,
+				dryRun: false,
+				namespace: context.namespace,
+				obsidianVault: 'Vault',
+				syncMediaAssets: 'off',
+			})
+
+			const ids = results.synced.map((synced) => synced.note.noteId)
+
+			// Quote all the note IDs, and edit the notes so they can only be
+			// associated with their Anki notes by ID, not by content
+			for (const filePath of context.markdownFiles) {
+				const markdown = await fs.readFile(filePath, 'utf8')
+				const newMarkdown = `${markdown.replace(NOTE_ID_VALUE_REGEX, '"$&"')}\nEdited\n`
+				await fs.writeFile(filePath, newMarkdown)
+			}
+
+			// Sync again
+			const results2 = await syncFiles(context.markdownFiles, {
+				ankiConnectOptions: {
+					autoLaunch: false,
+				},
+				ankiWeb: false,
+				dryRun: false,
+				namespace: context.namespace,
+				obsidianVault: 'Vault',
+				syncMediaAssets: 'off',
+			})
+
+			// Deleting and recreating the notes would discard their review history
+			expect(results2.synced.map((synced) => synced.action)).toEqual(ids.map(() => 'updated'))
+			expect(results2.synced.map((synced) => synced.note.noteId)).toEqual(ids)
 		})
 	},
 )

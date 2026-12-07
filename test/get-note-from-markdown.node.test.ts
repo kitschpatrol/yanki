@@ -383,6 +383,18 @@ it('handles a single numeric tag value in frontmatter', async () => {
 })
 
 /**
+ * A quoted note ID in YAML frontmatter (`noteId: "1700000000000"`) is parsed as
+ * a string by the YAML parser. It should be coerced to a number, since a string
+ * never equals the note's ID in Anki.
+ */
+it('handles a quoted note ID in frontmatter', async () => {
+	const markdownWithQuotedNoteId =
+		'---\nnoteId: "1700000000000"\n---\nFront content\n\n---\n\nBack content'
+	const note = await getNoteFromMarkdown(markdownWithQuotedNoteId)
+	expect(note.noteId).toBe(1_700_000_000_000)
+})
+
+/**
  * Make sure the back of cloze notes never have cloze markup.
  *
  * Thanks `@metametapod` for reporting. Reproduces
