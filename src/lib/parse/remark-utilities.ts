@@ -47,11 +47,11 @@ const defaultAstFromMarkdownOptions: AstFromMarkdownOptions = {
 
 export async function getAstFromMarkdown(
 	markdown: string,
-	options?: Partial<AstFromMarkdownOptions>,
+	options: Partial<AstFromMarkdownOptions> = {},
 ): Promise<Root> {
 	const { allFilePaths, basePath, cwd, obsidianVault, resolveUrls, sourcePath } = deepmerge(
 		defaultAstFromMarkdownOptions,
-		options ?? {},
+		options,
 	)
 
 	// Not seeing huge improvements from reusing this...
@@ -504,9 +504,7 @@ function isLastVisibleNodeEmphasisWithOthers(ast: Root): boolean {
 		} else if (
 			node.type === 'emphasis' &&
 			// TODO type issue, PhrasingContent must be explicitly annotated for Rollup DTS plugin build...
-			node.children.some(
-				(child: PhrasingContent) => child.type === 'text' && child.value.trim() !== '',
-			)
+			node.children.some((child) => child.type === 'text' && child.value.trim() !== '')
 		) {
 			lastVisibleNode = node
 			visibleCount++ // Increment count for every visible node

@@ -26,7 +26,7 @@ jobs:
         env:
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
-          if ! git branch -r --contains "tags/${GITHUB_REF_NAME}" | tr -d ' ' | grep -qxF "origin/${DEFAULT_BRANCH}"; then
+          if ! git merge-base --is-ancestor "tags/${GITHUB_REF_NAME}" "origin/${DEFAULT_BRANCH}"; then
             echo "::error::Tag ${GITHUB_REF_NAME} is not on the ${DEFAULT_BRANCH} branch, refusing to release"
             exit 1
           fi

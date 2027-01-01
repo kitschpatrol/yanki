@@ -26,6 +26,7 @@ type ListResult = {
 /**
  * Description List notes currently in Anki...
  */
+// eslint-disable-next-line unicorn/prefer-default-parameters -- Keeps the `null`-tolerant fallback; a default parameter does not replace `null` from untyped callers.
 export async function listNotes(options?: PartialDeep<ListOptions>): Promise<ListResult> {
 	const startTime = performance.now()
 

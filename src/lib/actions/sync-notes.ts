@@ -61,6 +61,7 @@ export type SyncNotesResult = Simplify<
 // eslint-disable-next-line complexity
 export async function syncNotes(
 	allLocalNotes: YankiNote[],
+	// eslint-disable-next-line unicorn/prefer-default-parameters -- Keeps the `null`-tolerant fallback; a default parameter does not replace `null` from untyped callers.
 	options?: PartialDeep<SyncNotesOptions>,
 ): Promise<SyncNotesResult> {
 	const startTime = performance.now()
@@ -183,6 +184,7 @@ export async function syncNotes(
 					client,
 					{ ...localNote, noteId: undefined },
 					dryRun,
+					// eslint-disable-next-line ts/no-unnecessary-condition -- Normalizes `null` from untyped input, such as YAML frontmatter or JavaScript callers, to `undefined`.
 					fileAdapter ?? undefined,
 				)
 				synced.push({
@@ -209,6 +211,7 @@ export async function syncNotes(
 				localNote,
 				remoteNote,
 				dryRun,
+				// eslint-disable-next-line ts/no-unnecessary-condition -- Normalizes `null` from untyped input, such as YAML frontmatter or JavaScript callers, to `undefined`.
 				fileAdapter ?? undefined,
 			)
 
@@ -274,6 +277,7 @@ export async function syncNotes(
 			// fixedDatabase = true
 			// await client.graphical.guiCheckDatabase()
 
+			// eslint-disable-next-line unicorn/prefer-default-parameters -- A destructuring default does not replace a `null` value from AnkiConnect.
 			const cardIdsToCheck: number[] = updatedModelRemoteNotes.flatMap(({ cards }) => cards ?? [])
 			try {
 				// This will throw a template error if there are bad cards...
@@ -293,6 +297,7 @@ export async function syncNotes(
 		liveNotes,
 		sanitizedNamespace,
 		dryRun,
+		// eslint-disable-next-line ts/no-unnecessary-condition -- Normalizes `null` from untyped input, such as YAML frontmatter or JavaScript callers, to `undefined`.
 		fileAdapter ?? undefined,
 	)
 
@@ -344,5 +349,6 @@ function findRemoteContentMatchId(
 			!matchedIds.has(remoteNote.noteId) &&
 			areNotesEqual(localNote, remoteNote, false),
 	)
+	// eslint-disable-next-line ts/no-unnecessary-condition -- Normalizes `null` from untyped input, such as YAML frontmatter or JavaScript callers, to `undefined`.
 	return match?.noteId ?? undefined
 }

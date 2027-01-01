@@ -40,6 +40,7 @@ export const defaultGetStyleOptions: GetStyleOptions = {
 	...defaultGlobalOptions,
 }
 
+// eslint-disable-next-line unicorn/prefer-default-parameters -- Keeps the `null`-tolerant fallback; a default parameter does not replace `null` from untyped callers.
 export async function getStyle(options: PartialDeep<GetStyleOptions>): Promise<string> {
 	// Defaults
 	// eslint-disable-next-line ts/no-unnecessary-condition
@@ -69,6 +70,7 @@ export async function getStyle(options: PartialDeep<GetStyleOptions>): Promise<s
 	return firstCss
 }
 
+// eslint-disable-next-line unicorn/prefer-default-parameters -- Keeps the `null`-tolerant fallback; a default parameter does not replace `null` from untyped callers.
 export async function setStyle(options?: PartialDeep<SetStyleOptions>): Promise<SetStyleResult> {
 	const startTime = performance.now()
 

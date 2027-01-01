@@ -69,6 +69,7 @@ export type SyncFilesResult = Simplify<
  */
 export async function syncFiles(
 	allLocalFilePaths: string[],
+	// eslint-disable-next-line unicorn/prefer-default-parameters -- Keeps the `null`-tolerant fallback; a default parameter does not replace `null` from untyped callers.
 	options?: PartialDeep<SyncFilesOptions>,
 ): Promise<SyncFilesResult> {
 	const startTime = performance.now()
