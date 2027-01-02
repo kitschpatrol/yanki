@@ -1,5 +1,7 @@
-import { parse as yamlParse, stringify as yamlStringify } from 'yaml'
+import { isMap, parseDocument, stringify as yamlStringify } from 'yaml'
 
+const BYTE_ORDER_MARK = '\u{FEFF}'
+const FRONTMATTER_FENCE_REGEX = /^---[\t ]*$/u
 const NEWLINE_REGEX = /\r?\n/u
 
 export type Frontmatter = {
@@ -23,15 +25,15 @@ export type Frontmatter = {
  *
  * @returns Raw markdown string with updated frontmatter.
  */
+// eslint-disable-next-line ts/require-await -- Callers expect a promise.
 export async function setNoteIdInFrontmatter(
 	markdown: string,
 	noteId: number | undefined,
 ): Promise<string> {
-	const [frontmatterStart, frontmatterEnd] = getFrontmatterRange(markdown)
+	const { byteOrderMark, lines } = splitLines(markdown)
+	const frontmatter = findFrontmatter(lines)
 
-	const lines = markdown.split(NEWLINE_REGEX)
-
-	if (frontmatterStart === undefined || frontmatterEnd === undefined) {
+	if (frontmatter === undefined) {
 		// No frontmatter if no noteId is provided
 		if (noteId === undefined) {
 			return markdown
@@ -40,59 +42,113 @@ export async function setNoteIdInFrontmatter(
 		// Add frontmatter with noteID
 		const newFrontmatter = yamlStringify({ noteId }).trim()
 
-		return ['---', newFrontmatter, '---\n', ...lines].join('\n')
+		return `${byteOrderMark}${['---', newFrontmatter, '---\n', ...lines].join('\n')}`
 	}
 
-	const frontmatter = lines.slice(frontmatterStart + 1, frontmatterEnd).join('\n')
-	const parsedFrontmatter = ((await yamlParse(frontmatter)) ?? {}) as Record<string, unknown>
+	const { end, values } = frontmatter
 
 	if (noteId === undefined) {
-		delete parsedFrontmatter.noteId
+		delete values.noteId
 
 		// Remove the frontmatter if it's empty after removing the noteId
-		if (Object.keys(parsedFrontmatter).length === 0) {
+		if (Object.keys(values).length === 0) {
 			// Return markdown without frontmatter, trimming a single empty leading line if present
-			const markdownWithoutFrontmatter = lines.slice(frontmatterEnd + 1)
+			const markdownWithoutFrontmatter = lines.slice(end + 1)
 
 			// Strip leading empty line if present
 			// (This is a common artifact of formatting Markdown files with frontmatter)
-			return markdownWithoutFrontmatter[0]?.trim() === ''
-				? markdownWithoutFrontmatter.slice(1).join('\n')
-				: markdownWithoutFrontmatter.join('\n')
+			const remainingLines =
+				markdownWithoutFrontmatter[0]?.trim() === ''
+					? markdownWithoutFrontmatter.slice(1)
+					: markdownWithoutFrontmatter
+
+			return `${byteOrderMark}${remainingLines.join('\n')}`
 		}
 	} else {
-		parsedFrontmatter.noteId = noteId
+		values.noteId = noteId
 	}
 
-	const newFrontmatter = yamlStringify(parsedFrontmatter, {
+	const newFrontmatter = yamlStringify(values, {
 		lineWidth: 0,
 	}).trim()
 
-	return [
-		...lines.slice(0, frontmatterStart + 1),
-		newFrontmatter,
-		...lines.slice(frontmatterEnd),
-	].join('\n')
+	const newLines = [...lines.slice(0, 1), newFrontmatter, ...lines.slice(end)]
+
+	return `${byteOrderMark}${newLines.join('\n')}`
 }
 
-function getFrontmatterRange(
-	markdown: string,
-): [start: number | undefined, end: number | undefined] {
-	const lines = markdown.split(NEWLINE_REGEX)
+/**
+ * Splits Markdown into its lines, setting aside a leading byte order mark. The
+ * Markdown parser skips the mark, so frontmatter starts right after it.
+ */
+function splitLines(markdown: string): { byteOrderMark: string; lines: string[] } {
+	const byteOrderMark = markdown.startsWith(BYTE_ORDER_MARK) ? BYTE_ORDER_MARK : ''
 
-	// Ensure that the frontmatter is at the top of the file
-	if (!lines.join('').trimStart().startsWith('---')) {
-		return [undefined, undefined]
+	return { byteOrderMark, lines: markdown.slice(byteOrderMark.length).split(NEWLINE_REGEX) }
+}
+
+/**
+ * Finds the frontmatter at the start of a note, so that a note ID is only ever
+ * written where it will be read back.
+ *
+ * The fences follow the Markdown parser's rules. The opening `---` has to be
+ * the first line, and both fences may only be followed by spaces or tabs.
+ *
+ * The YAML between them has to be a mapping, or blank. Anything else, such as
+ * text or a list, can't hold a note ID, and is the content of a note that
+ * starts with a thematic break because its front is empty. Markdown is often
+ * invalid YAML, so that's only an error in a mapping.
+ *
+ * @returns The index of the closing fence's line and the parsed YAML, or
+ *   undefined if the lines don't start with frontmatter.
+ * @throws {Error} If the YAML between the fences is an invalid mapping.
+ */
+function findFrontmatter(
+	lines: string[],
+): undefined | { end: number; values: Record<string, unknown> } {
+	const [firstLine] = lines
+
+	if (firstLine === undefined || !FRONTMATTER_FENCE_REGEX.test(firstLine)) {
+		return undefined
 	}
 
-	const frontmatterStart = lines.findIndex((line) => line.startsWith('---'))
-	const frontmatterEnd = lines.findIndex(
-		(line, index) => index > frontmatterStart && line.startsWith('---'),
-	)
+	const end = lines.findIndex((line, index) => index > 0 && FRONTMATTER_FENCE_REGEX.test(line))
 
-	return frontmatterStart === -1 || frontmatterEnd === -1
-		? [undefined, undefined]
-		: [frontmatterStart, frontmatterEnd]
+	if (end === -1) {
+		return undefined
+	}
+
+	const yaml = lines.slice(1, end).join('\n')
+
+	// Checked before parsing, since a Markdown heading is a comment in YAML, and
+	// also parses as an empty document
+	if (yaml.trim() === '') {
+		return { end, values: {} }
+	}
+
+	const document = parseDocument(yaml)
+
+	if (!isMap(document.contents)) {
+		return undefined
+	}
+
+	const [error] = document.errors
+
+	if (error !== undefined) {
+		throw error
+	}
+
+	return { end, values: document.toJS() as Record<string, unknown> }
+}
+
+/**
+ * Whether a note starts with frontmatter, as opposed to content that starts
+ * with a thematic break.
+ *
+ * @throws {Error} If the YAML between the fences is an invalid mapping.
+ */
+export function hasFrontmatter(markdown: string): boolean {
+	return findFrontmatter(splitLines(markdown).lines) !== undefined
 }
 
 /**
@@ -101,18 +157,7 @@ function getFrontmatterRange(
  * @returns All frontmatter in the markdown as an object, or an empty object if
  *   no frontmatter is found.
  */
+// eslint-disable-next-line ts/require-await -- Callers expect a promise.
 export async function getAllFrontmatter(markdown: string): Promise<Record<string, unknown>> {
-	const [frontmatterStart, frontmatterEnd] = getFrontmatterRange(markdown)
-
-	if (frontmatterStart === undefined || frontmatterEnd === undefined) {
-		return {}
-	}
-
-	// TODO rejoin with same ending...
-	const frontmatter = markdown
-		.split(NEWLINE_REGEX)
-		.slice(frontmatterStart + 1, frontmatterEnd)
-		.join('\n')
-
-	return ((await yamlParse(frontmatter)) ?? {}) as Record<string, unknown>
+	return findFrontmatter(splitLines(markdown).lines)?.values ?? {}
 }

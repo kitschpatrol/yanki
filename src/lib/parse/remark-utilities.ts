@@ -19,6 +19,7 @@ import { parse as yamlParse } from 'yaml'
 import type { Frontmatter } from '../model/frontmatter'
 import type { YankiModelName } from '../model/model'
 import type { GlobalOptions } from '../shared/types'
+import { hasFrontmatter } from '../model/frontmatter'
 import { defaultGlobalOptions } from '../shared/types'
 import remarkResolveLinks from './remark-resolve-links'
 import remarkWikiBasic from './wiki-basic/remark-wiki-basic'
@@ -58,7 +59,11 @@ export async function getAstFromMarkdown(
 	// And there's the issue of passing the options
 	const processor = unified()
 		.use(remarkParse)
-		.use(remarkFrontmatter, [{ anywhere: false, marker: '-', type: 'yaml' }])
+		// Without a frontmatter type to match, a leading `---` is a thematic break
+		.use(
+			remarkFrontmatter,
+			hasFrontmatter(markdown) ? [{ anywhere: false, marker: '-', type: 'yaml' }] : [],
+		)
 		.use(remarkWikiBasic)
 		.use(remarkGfm, { singleTilde: false })
 		.use(remarkResolveLinks, {
@@ -465,20 +470,8 @@ export function getFrontmatterFromTree(ast: Root): Frontmatter {
 		return EXIT
 	})
 
-	if (rawYaml === undefined || rawYaml === '') {
-		// Unremarkable
-		// console.warn('No frontmatter found')
-		return {}
-	}
-
 	// The yaml parser returns null for empty documents
-	const parsedYaml = (yamlParse(rawYaml) ?? undefined) as Frontmatter | undefined
-
-	if (parsedYaml === undefined) {
-		throw new Error('Could not parse frontmatter')
-	}
-
-	return parsedYaml
+	return rawYaml === undefined ? {} : ((yamlParse(rawYaml) ?? {}) as Frontmatter)
 }
 
 function hasThematicBreak(ast: Root): boolean {
