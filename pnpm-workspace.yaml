@@ -1,5 +1,9 @@
 allowBuilds:
   esbuild: true
+minimumReleaseAgeExclude:
+  - '@kitschpatrol/chagent@0.11.1'
+  - brewpub@0.5.3
+  - yanki-connect@5.3.5
 overrides:
   # Remove once the installed version declares ESLint 10 support.
   # https://github.com/jsx-eslint/eslint-plugin-jsx-a11y/issues/1075
