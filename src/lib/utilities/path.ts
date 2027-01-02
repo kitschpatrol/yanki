@@ -69,8 +69,8 @@ export function normalize(filePath: string): string {
  * Paths starting with Windows drive letters, while technically absolute, are
  * _not_ prepended with the base:
  *
- * - If no base path is provided, paths are resolved relative to the the provided
- *   CWD.
+ * - If no base path is provided, paths are resolved relative to the the
+ *   provided CWD.
  * - If paths are relative, the base paths are ignored and the CWD is used.
  *
  * All path values are normalized and in 'mixed' platform style.
@@ -90,8 +90,7 @@ export function resolveWithBasePath(
 		 */
 		compoundBase?: boolean | undefined
 		/**
-		 * Relative to the volume root. Normalized and in the 'mixed' platform
-		 * style.
+		 * Relative to the volume root. Normalized and in the 'mixed' platform style.
 		 */
 		cwd: string
 	},

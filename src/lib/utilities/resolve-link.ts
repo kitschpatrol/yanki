@@ -115,22 +115,22 @@ const defaultResolveLinkOptions: Partial<ResolveLinkOptions> = {
  *   - Absolute file path
  *   - HTTP protocol URL string
  *   - File protocol URL string
- *   - Obsidian protocol URL string (All file paths can be Windows or POSIX, with or
- *       without URI encoding, with or without funky Obsidian-style
- *       post-extension block and heading anchor additions.)
+ *   - Obsidian protocol URL string (All file paths can be Windows or POSIX,
+ *     with or without URI encoding, with or without funky Obsidian-style
+ *     post-extension block and heading anchor additions.)
  *
  *
  * @returns Resolved absolute path or URL One of:
  *
  *   - Resolved absolute POSIX-style paths
  *   - Removes any Obsidian-style heading and block anchors, unless the anchor
- *       characters are a literal part of a matched file's name (`?` is always
- *       treated as a literal file name character in local paths)
+ *     characters are a literal part of a matched file's name (`?` is always
+ *     treated as a literal file name character in local paths)
  *   - Not URI-encoded
  *   - Retains original case
  *   - HTTP protocol URL
  *   - Obsidian protocol vault URL (Optionally, this will include file query
- *       parameters)
+ *     parameters)
  */
 export function resolveLink(filePathOrUrl: string, options: ResolveLinkOptions): string {
 	// Defaults
@@ -310,9 +310,9 @@ function resolveMatchedLocalLink(link: ResolvedLocalLink, options: ResolveLinkOp
  * possible, quirks included, so that a link always leads to the file Obsidian
  * would open:
  *
- * 1. Only files whose full name is the link's file name are ever considered, and
- *    `.md` is only appended to the link when its file name has no dot, or when
- *    no file has that exact name.
+ * 1. Only files whose full name is the link's file name are ever considered,
+ *    and `.md` is only appended to the link when its file name has no dot, or
+ *    when no file has that exact name.
  * 2. A bare name shared by no other file resolves to that file.
  * 3. A link starting with `./` or `../` resolves against the source directory,
  *    stopping at the vault root.

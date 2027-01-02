@@ -60,6 +60,7 @@ export const defaultGetNoteFromMarkdownOptions: GetNoteFromMarkdownOptions = {
 
 export async function getNoteFromMarkdown(
 	markdown: string,
+	// eslint-disable-next-line unicorn/prefer-default-parameters -- Keeps the `null`-tolerant fallback; a default parameter does not replace `null` from untyped callers.
 	options?: Partial<GetNoteFromMarkdownOptions>,
 ): Promise<YankiNote> {
 	const {
@@ -274,6 +275,7 @@ export async function getNoteFromMarkdown(
 			YankiNamespace: sanitizedNamespace,
 		},
 		modelName,
+		// eslint-disable-next-line ts/no-unnecessary-condition -- Normalizes `null` from untyped input, such as YAML frontmatter or JavaScript callers, to `undefined`.
 		noteId: frontmatter.noteId ?? undefined,
 		tags: obsidianTagsToAnkiTags(frontmatter.tags),
 	}

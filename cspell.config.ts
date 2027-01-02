@@ -13,6 +13,7 @@ export default cspellConfig({
 		'metametapod',
 		'msvideo',
 		'namespac',
+		'precomposed',
 		'Splintdewolfcry',
 		'thisnotehasaverylongonewordtitlecanwestillsplititusingthe',
 		'thisnotehasaverylongonewordtitlecanwestillsplititusingthetruncationalgorithm',

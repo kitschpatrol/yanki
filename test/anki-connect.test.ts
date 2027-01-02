@@ -16,6 +16,9 @@ import {
 	updateNote,
 } from '../src/lib/utilities/anki-connect'
 
+const PRECOMPOSED_E_ACUTE = '\u{E9}'
+const COMBINING_ACUTE_ACCENT = '\u{301}'
+
 function makeNote(overrides: Partial<YankiNote> = {}): YankiNote {
 	return {
 		deckName: 'TestDeck',
@@ -160,17 +163,19 @@ describe('areNotesEqual', () => {
 
 	it('handles unicode normalization in fields', () => {
 		// É as single codepoint vs. e + combining accent
-		const noteA = makeNote({ fields: { Back: '\u{E9}', Front: 'f', YankiNamespace: 'test' } })
+		const noteA = makeNote({
+			fields: { Back: PRECOMPOSED_E_ACUTE, Front: 'f', YankiNamespace: 'test' },
+		})
 		const noteB = makeNote({
-			fields: { Back: 'e\u{301}', Front: 'f', YankiNamespace: 'test' },
+			fields: { Back: `e${COMBINING_ACUTE_ACCENT}`, Front: 'f', YankiNamespace: 'test' },
 		})
 		expect(areNotesEqual(noteA, noteB)).toBe(true)
 	})
 
 	it('handles unicode normalization in tags', () => {
 		// É as single codepoint vs. e + combining accent
-		const localNote = makeNote({ tags: ['caf\u{E9}'] })
-		const remoteNote = makeNote({ tags: ['cafe\u{301}', 'leech'] })
+		const localNote = makeNote({ tags: [`caf${PRECOMPOSED_E_ACUTE}`] })
+		const remoteNote = makeNote({ tags: [`cafe${COMBINING_ACUTE_ACCENT}`, 'leech'] })
 		expect(areNotesEqual(localNote, remoteNote)).toBe(true)
 	})
 

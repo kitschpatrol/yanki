@@ -48,7 +48,7 @@ export function describeWithFileFixture(
 			context.assetPath = assetPath
 			context.tempAssetPath = path.join(
 				normalize(os.tmpdir()),
-				Date.now().toString(),
+				String(Date.now()),
 				path.basename(assetPath),
 			)
 
