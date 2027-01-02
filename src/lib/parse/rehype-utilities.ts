@@ -161,6 +161,7 @@ const defaultMdastToHtmlOptions: MdastToHtmlOptions = {
 
 export async function mdastToHtml(
 	mdast: MdastRoot | undefined,
+	// eslint-disable-next-line unicorn/prefer-default-parameters -- Keeps the `null`-tolerant fallback; a default parameter does not replace `null` from untyped callers.
 	options: Partial<MdastToHtmlOptions>,
 ): Promise<string> {
 	if (mdast === undefined) {

@@ -234,9 +234,9 @@ export async function getFileExtensionFromUrl(
  * - `metadata`: Use the metadata of the media asset, either fstat stuff for
  *   files, or reading the headers for URLs... requires a network request for
  *   remote urls. Falls through to `filename` if not available.
- * - `content`: Actually read the content of the media asset, requires reading the
- *   file or fetching the URL. Not yet implemented. Falls through to `metadata`
- *   if not available.
+ * - `content`: Actually read the content of the media asset, requires reading
+ *   the file or fetching the URL. Not yet implemented. Falls through to
+ *   `metadata` if not available.
  */
 export async function getUrlContentHash(
 	url: string,

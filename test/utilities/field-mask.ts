@@ -51,9 +51,7 @@ function copyFieldPath(
 	let current = destination
 	let src: unknown = source
 
-	for (let i = 0; i < keys.length; i++) {
-		const key = keys[i] as keyof typeof src
-
+	for (const [i, key] of keys.entries()) {
 		if (i === keys.length - 1) {
 			if (typeof src === 'object' && src !== null && Object.hasOwn(src, key)) {
 				current[key] = (src as Record<string, unknown>)[key]
@@ -64,7 +62,7 @@ function copyFieldPath(
 			}
 
 			current = current[key] as Record<string, unknown>
-			src = src[key]
+			src = (src as Record<string, unknown>)[key]
 		} else {
 			return
 		}

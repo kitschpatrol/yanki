@@ -2,6 +2,12 @@ import { expect, it } from 'vitest'
 import { NOTE_NAMESPACE_MAX_LENGTH } from '../src/lib/shared/constants'
 import { sanitizeNamespace, validateNamespace } from '../src/lib/utilities/namespace'
 
+const ZERO_WIDTH_SPACE = '\u{200B}'
+const ZERO_WIDTH_NON_JOINER = '\u{200C}'
+const ZERO_WIDTH_JOINER = '\u{200D}'
+const PRECOMPOSED_E_ACUTE = '\u{E9}'
+const COMBINING_ACUTE_ACCENT = '\u{301}'
+
 it('allows valid namespaces', () => {
 	expect(() => {
 		validateNamespace('Yanki')
@@ -72,14 +78,18 @@ it('catches invalid namespaces', () => {
 		[Error: Invalid namespace "a	b":
 			- Forbidden character: Horizontal Tab: "\\t"]
 	`)
+	/* eslint-disable unicorn/no-magic-escape-sequences -- Vitest writes this inline snapshot and escapes the zero-width space itself. */
 	expect(() => {
-		validateNamespace('t\u{200B}h\u{200C}i\u{200D}s contains hidden spaces.')
+		validateNamespace(
+			`t${ZERO_WIDTH_SPACE}h${ZERO_WIDTH_NON_JOINER}i${ZERO_WIDTH_JOINER}s contains hidden spaces.`,
+		)
 	}).toThrowErrorMatchingInlineSnapshot(`
 		[Error: Invalid namespace "t\u{200B}h‌i‍s contains hidden spaces.":
 			- Forbidden character: Zero-width Space: "\u{200B}"
 			- Forbidden character: Zero-width Non-joiner: "‌"
 			- Forbidden character: Zero-width Joiner: "‍"]
 	`)
+	/* eslint-enable unicorn/no-magic-escape-sequences */
 })
 
 it('allows asterisks when asked', () => {
@@ -90,8 +100,8 @@ it('allows asterisks when asked', () => {
 
 it('sanitizes inconsistent unicode', () => {
 	// Different unicode representations of the same character
-	const basicNamespace = 'A basic namespac\u{E9}' // Encodes é
-	const weirdNamespace = 'a bASic namespace\u{301}' // Encodes é
+	const basicNamespace = `A basic namespac${PRECOMPOSED_E_ACUTE}` // Encodes é
+	const weirdNamespace = `a bASic namespace${COMBINING_ACUTE_ACCENT}` // Encodes é
 
 	expect(basicNamespace.length).not.toEqual(weirdNamespace.length)
 

@@ -28,8 +28,8 @@ type RenameNotesOptions = Pick<
 	| 'manageFilenames'
 	| 'maxFilenameLength'
 	/**
-	 * Included because this can technically change the content of the "first
-	 * line" of a card
+	 * Included because this can technically change the content of the "first line"
+	 * of a card
 	 */
 	| 'strictLineBreaks'
 >
@@ -40,6 +40,7 @@ const defaultRenameNotesOptions: RenameNotesOptions = {
 
 export async function renameNotes(
 	notes: LocalNote[],
+	// eslint-disable-next-line unicorn/prefer-default-parameters -- Keeps the `null`-tolerant fallback; a default parameter does not replace `null` from untyped callers.
 	options: Partial<RenameNotesOptions>,
 ): Promise<LocalNote[]> {
 	const {
@@ -150,6 +151,7 @@ export const defaultRenameFilesOptions: RenameFilesOptions = {
  */
 export async function renameFiles(
 	allLocalFilePaths: string[],
+	// eslint-disable-next-line unicorn/prefer-default-parameters -- Keeps the `null`-tolerant fallback; a default parameter does not replace `null` from untyped callers.
 	options: Partial<RenameFilesOptions>,
 ): Promise<RenameFilesResult> {
 	const {

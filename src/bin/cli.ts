@@ -345,7 +345,7 @@ await yargsInstance
 						port,
 					},
 					ankiWeb,
-					css: loadedCss ?? undefined,
+					css: loadedCss,
 					dryRun,
 				})
 			} catch (error) {

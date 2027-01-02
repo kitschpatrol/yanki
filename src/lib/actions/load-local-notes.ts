@@ -37,6 +37,7 @@ export type LocalNote = {
 
 export async function loadLocalNotes(
 	allLocalFilePaths: string[],
+	// eslint-disable-next-line unicorn/prefer-default-parameters -- Keeps the `null`-tolerant fallback; a default parameter does not replace `null` from untyped callers.
 	options: Partial<LoadOptions>,
 ): Promise<LocalNote[]> {
 	const {
@@ -130,9 +131,9 @@ const defaultDeckNamesFromFilePathsOptions: DeckNamesFromFilePathsOptions = {
  */
 function getDeckNamesFromFilePaths(
 	absoluteFilePaths: string[],
-	options?: Partial<DeckNamesFromFilePathsOptions>,
+	options: Partial<DeckNamesFromFilePathsOptions> = {},
 ): string[] {
-	const { mode } = deepmerge(defaultDeckNamesFromFilePathsOptions, options ?? {})
+	const { mode } = deepmerge(defaultDeckNamesFromFilePathsOptions, options)
 
 	if (absoluteFilePaths.length === 0) {
 		return []

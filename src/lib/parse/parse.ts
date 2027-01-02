@@ -62,6 +62,7 @@ const WHOLE_NUMBER_REGEX = /^\d+$/u
 
 export async function getNoteFromMarkdown(
 	markdown: string,
+	// eslint-disable-next-line unicorn/prefer-default-parameters -- Keeps the `null`-tolerant fallback; a default parameter does not replace `null` from untyped callers.
 	options?: Partial<GetNoteFromMarkdownOptions>,
 ): Promise<YankiNote> {
 	const {

@@ -94,8 +94,8 @@ export const MEDIA_INCLUDE_LEGIBLE_FILENAME = false
  * How to first attempt to infer the asset type behind a URL.
  *
  * - `metadata`: Fetch the head and hope for a `Content-Type` header.
- * - `name`: Infer the extension from the URL alone, won't work if there's nothing
- *   extension-like in the `pathname`.
+ * - `name`: Infer the extension from the URL alone, won't work if there's
+ *   nothing extension-like in the `pathname`.
  */
 export const MEDIA_URL_CONTENT_TYPE_MODE: 'metadata' | 'name' = 'metadata'
 

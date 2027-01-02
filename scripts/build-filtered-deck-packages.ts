@@ -29,7 +29,7 @@ import {
 for (const scenario of FILTERED_DECK_SCENARIOS) {
 	const tempAssetPath = path.join(
 		normalize(os.tmpdir()),
-		Date.now().toString(),
+		String(Date.now()),
 		path.basename(scenario.assetPath),
 	)
 	await fs.cp(scenario.assetPath, tempAssetPath, { recursive: true })

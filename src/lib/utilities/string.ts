@@ -112,11 +112,13 @@ const NEWLINE_REGEX = /\r?\n/u
 const LEADING_WHITESPACE_REGEX = /^(\s+)/u
 
 function trimLeadingIndentation(strings: TemplateStringsArray, ...values: unknown[]): string {
-	const lines = strings
+	let joined = ''
+	for (const [i, text] of strings.entries()) {
 		// eslint-disable-next-line ts/no-base-to-string
-		.reduce((result, text, i) => `${result}${text}${String(values[i] ?? '')}`, '')
-		.split(NEWLINE_REGEX)
-		.filter((line) => line.trim() !== '')
+		joined += `${text}${String(values[i] ?? '')}`
+	}
+
+	const lines = joined.split(NEWLINE_REGEX).filter((line) => line.trim() !== '')
 
 	// Get leading white space of first line, and trim that much white space
 	// from subsequent lines
