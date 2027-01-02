@@ -405,6 +405,35 @@ it.each([
 })
 
 /**
+ * Only a YAML mapping is frontmatter. A note with an empty front also starts
+ * with a `---` fence, and its back must not be mistaken for frontmatter.
+ */
+it.each([
+	{ expected: '<p>Back content</p>', name: 'text', value: 'Back content' },
+	{ expected: '<li>Back content</li>', name: 'a list', value: '- Back content' },
+	{ expected: '<p>42</p>', name: 'a number', value: '42' },
+	{ expected: '<h1>Back content</h1>', name: 'a heading', value: '# Back content' },
+	{ expected: '<strong>Back</strong> content', name: 'bold text', value: '**Back** content' },
+	{ expected: '<code>Back</code> content', name: 'inline code', value: '`Back` content' },
+	{
+		expected: 'href="https://example.com"',
+		name: 'a link',
+		value: '[Back content](https://example.com)',
+	},
+])('keeps $name between the first two fences as content', async ({ expected, value }) => {
+	const note = await getNoteFromMarkdown(`---\n\n${value}\n\n---\n\nMore content\n`)
+	expect(note.fields.Front).toContain('(Empty)')
+	expect(note.fields.Back).toContain(expected)
+	expect(note.fields.Back).toContain('<p>More content</p>')
+})
+
+it('throws on an invalid YAML mapping in frontmatter', async () => {
+	await expect(
+		getNoteFromMarkdown('---\nnoteId: 111\ntitle: a: b\n---\n\nFront content'),
+	).rejects.toThrow('Nested mappings')
+})
+
+/**
  * Make sure the back of cloze notes never have cloze markup.
  *
  * Thanks `@metametapod` for reporting. Reproduces
